@@ -165,14 +165,14 @@ jobs:
         shell: bash
 
       - name: Verify release contents
+        # --only stops turbo from rebuilding the native addon: this job verifies
+        # the assembled release binaries, so it must not produce a local .node.
         run: |
-          bun run lint:native
+          bun run lint
           bun run test:native
-          bun run build:react
-          bun run test:react
-          bun run build:solid
-          bun run test:solid
-          bun run typecheck:examples
+          bunx turbo run build --filter=@ratatuix/react --filter=@ratatuix/solid --only
+          bunx turbo run test --filter=@ratatuix/react --filter=@ratatuix/solid --only
+          bunx turbo run typecheck --only
           bun run check:docs
 
       - name: Publish with Tegami

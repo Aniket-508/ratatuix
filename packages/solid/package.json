@@ -57,7 +57,7 @@
   "files": ["dist", "THIRD_PARTY_NOTICES.md"],
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "test": "bun run build && bun test"
+    "test": "bun test"
   },
   "dependencies": {
     "@babel/core": "^7.28.0",

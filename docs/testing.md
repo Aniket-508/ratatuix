@@ -26,8 +26,8 @@ Individual commands:
 bun run test:native
 bun run test:react
 bun run test:solid
-bun run lint:native
-bun run typecheck:examples
+bun run lint
+bun run typecheck
 bun run check:docs
 ```
 

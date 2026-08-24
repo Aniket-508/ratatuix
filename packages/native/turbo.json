@@ -1,0 +1,22 @@
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "build": {
+      "dependsOn": ["^build"],
+      "inputs": ["src/**/*.rs", "build.rs", "Cargo.toml", "Cargo.lock", "package.json"],
+      "outputs": ["*.node", "index.js", "index.d.ts"]
+    },
+    "build:debug": {
+      "dependsOn": ["^build:debug"],
+      "inputs": ["src/**/*.rs", "build.rs", "Cargo.toml", "Cargo.lock", "package.json"],
+      "outputs": ["*.node", "index.js", "index.d.ts"]
+    },
+    "test": {
+      "inputs": ["src/**/*.rs", "build.rs", "Cargo.toml", "Cargo.lock"]
+    },
+    "lint": {
+      "inputs": ["src/**/*.rs", "build.rs", "Cargo.toml", "Cargo.lock"]
+    }
+  }
+}

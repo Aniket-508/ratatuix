@@ -322,11 +322,10 @@ See [`docs/testing.md`](docs/testing.md).
 ```bash
 bun install
 bun run build:native:debug
-bun run build:react
-bun run build:solid
 bun run test
 bun run example:react
 bun run example:solid
+bun run dev:docs
 ```
 
 Run the complete local gate:
@@ -334,6 +333,11 @@ Run the complete local gate:
 ```bash
 bun run check
 ```
+
+[Turborepo](https://turborepo.dev) orchestrates every task over Bun
+workspaces, so `bun run test` builds the native addon first on its own and
+replays unchanged work from cache. A warm `bun run check` reports
+`FULL TURBO`.
 
 Native `.node` modules cannot be unloaded from a live Node/Bun process. Rebuild native code, then restart the application or test process. Adapter-only edits can remount against the same native terminal host.
 

@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "counter": "bun counter.tsx",
-    "solid-counter": "cd solid && bun counter.tsx"
+    "solid-counter": "cd solid && bun counter.tsx",
+    "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
     "@ratatuix/react": "workspace:*",

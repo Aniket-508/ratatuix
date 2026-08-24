@@ -40,12 +40,7 @@ jobs:
           workspaces: packages/native
 
       - run: bun install --frozen-lockfile
-      - run: bun run lint:native
-      - run: bun run test:native
-      - run: bun run build:react
-      - run: bun run build:solid
-      - run: bun run typecheck:examples
-      - run: bun run check:docs
+      - run: bun run check
 
   native:
     name: Native — ${{ matrix.target }}
@@ -117,8 +112,13 @@ jobs:
           name: bindings-x86_64-unknown-linux-gnu
           path: packages/native
 
-      - run: bun run test:react
-      - run: bun run test:solid
+      # --only stops turbo from rebuilding the native addon from source: this
+      # job must exercise the downloaded release binary, and installs no Rust.
+      - name: Build adapters
+        run: bunx turbo run build --filter=@ratatuix/react --filter=@ratatuix/solid --only
+
+      - name: Test adapters
+        run: bunx turbo run test --filter=@ratatuix/react --filter=@ratatuix/solid --only
 
       - name: Load binding in Node
         run: node -e "require('./packages/native'); console.log('native binding loaded')"

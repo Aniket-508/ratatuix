@@ -24,18 +24,50 @@ packages/react     React reconciler, JSX runtime, hooks, test harness
 packages/solid     Solid universal renderer, compiler plugin, hooks, tests
 examples           runnable React and Solid terminal applications
 scripts            release and documentation tooling
-docs               architecture, testing, and development guides
+docs               Blume documentation site, architecture and testing guides
 ```
+
+## Task orchestration
+
+[Turborepo](https://turborepo.dev) runs every task over Bun workspaces.
+Turborepo supports Bun 1.2 and later; this repository pins Bun 1.4.0 through
+`packageManager`, so no second package manager is required.
+
+`turbo.json` declares the task graph. Tasks resolve their own ordering, so
+`bun run test` builds the native addon first without a hand-written chain:
+
+```text
+@ratatuix/native#build  ->  @ratatuix/react#build   ->  @ratatuix/examples#typecheck
+                        ->  @ratatuix/solid#build   ->  @ratatuix/solid#test
+docs#build              (independent, runs in parallel)
+```
+
+Two overrides exist because the root defaults are wrong for those packages:
+
+- [`packages/native/turbo.json`](../packages/native/turbo.json) declares
+  `index.js`, `index.d.ts`, and `*.node` as build outputs. napi-rs generates
+  them, but they are tracked files, so the glob must not apply repo-wide.
+  Inputs are scoped to Rust sources, so editing a Markdown file cannot
+  invalidate a native build.
+- [`packages/solid/turbo.json`](../packages/solid/turbo.json) makes `test`
+  depend on the package's own `build`. Compiled JSX imports
+  `@ratatuix/solid`, which resolves through package exports to `dist`.
+
+Unchanged inputs replay from cache. A second `bun run check` reports
+`FULL TURBO` and finishes in milliseconds. Delete `.turbo/` to force a
+cold run.
 
 ## Common commands
 
 ```bash
-bun run build                 # release native addon + both adapters
+bun run build                 # release native addon + both adapters + docs site
 bun run build:native:debug    # faster native development build
 bun run build:react           # React declarations and ESM
 bun run build:solid           # Solid declarations, ESM, compiler plugin
+bun run build:docs            # static documentation site
 bun run test                  # Cargo + Vitest + Bun tests
 bun run check                 # complete local gate
+bun run dev:docs              # documentation site on localhost:4321
 bun run example:react         # React alternate-screen TUI
 bun run example:solid         # Solid alternate-screen TUI
 ```
@@ -43,15 +75,22 @@ bun run example:solid         # Solid alternate-screen TUI
 The complete check expands to:
 
 ```bash
-bun run lint:native
+turbo run lint typecheck test build check:docs
+```
+
+Individual task families:
+
+```bash
+bun run lint                  # cargo fmt --check + clippy
+bun run typecheck             # example type checking
 bun run test:native
 bun run test:react
 bun run test:solid
-bun run build:react
-bun run build:solid
-bun run typecheck:examples
 bun run check:docs
 ```
+
+Examples stay outside Turborepo. A terminal application drawing to the
+alternate screen cannot share a terminal with a task runner's output.
 
 ## Native development
 

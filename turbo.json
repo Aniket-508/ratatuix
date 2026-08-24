@@ -1,0 +1,30 @@
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  "ui": "stream",
+  "globalDependencies": ["rust-toolchain.toml"],
+  "tasks": {
+    "build": {
+      "dependsOn": ["^build"],
+      "outputs": ["dist/**", ".blume/**"]
+    },
+    "build:debug": {
+      "dependsOn": ["^build:debug"],
+      "outputs": ["dist/**"]
+    },
+    "test": {
+      "dependsOn": ["^build"]
+    },
+    "lint": {},
+    "typecheck": {
+      "dependsOn": ["^build"]
+    },
+    "doctor": {},
+    "//#check:docs": {
+      "inputs": ["scripts/check-docs.mjs", "**/*.md"]
+    },
+    "dev": {
+      "cache": false,
+      "persistent": true
+    }
+  }
+}
