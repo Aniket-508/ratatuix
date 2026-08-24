@@ -1,20 +1,40 @@
 {
   "name": "ratatuix",
   "private": true,
+  "packageManager": "bun@1.4.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "devEngines": {
+    "packageManager": {
+      "name": "bun",
+      "version": "1.4.0"
+    }
+  },
   "workspaces": [
     "packages/*",
-    "examples"
+    "examples",
+    "docs"
   ],
   "scripts": {
-    "build": "bun run build:native && bun run build:react",
-    "build:native": "cd packages/native && bun run build",
-    "build:native:debug": "cd packages/native && bun run build:debug",
-    "build:react": "cd packages/react && bun run build",
-    "test": "cd packages/react && bun run test",
-    "test:native": "cd packages/native && cargo test",
+    "build": "turbo run build",
+    "build:native": "turbo run build --filter=@ratatuix/native",
+    "build:native:debug": "turbo run build:debug --filter=@ratatuix/native",
+    "build:react": "turbo run build --filter=@ratatuix/react",
+    "build:docs": "turbo run build --filter=docs",
+    "check": "turbo run lint typecheck test build",
+    "dev": "turbo run dev",
+    "dev:docs": "turbo run dev --filter=docs",
+    "doctor:docs": "turbo run doctor --filter=docs",
+    "lint": "turbo run lint",
+    "test": "turbo run test",
+    "test:native": "turbo run test --filter=@ratatuix/native",
+    "test:react": "turbo run test --filter=@ratatuix/react",
+    "typecheck": "turbo run typecheck",
     "example:counter": "cd examples && bun counter.tsx"
   },
   "devDependencies": {
+    "turbo": "^2.10.11",
     "typescript": "^5.9.2"
   },
   "dependencies": {

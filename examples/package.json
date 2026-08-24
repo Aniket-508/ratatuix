@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "counter": "bun counter.tsx"
+    "counter": "bun counter.tsx",
+    "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
     "@ratatuix/react": "workspace:*",
