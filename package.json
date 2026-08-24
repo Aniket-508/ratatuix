@@ -1,24 +1,35 @@
 {
   "name": "ratatuix",
   "private": true,
+  "packageManager": "bun@1.4.0",
+  "engines": {
+    "node": ">=24"
+  },
   "workspaces": [
     "packages/*",
     "examples"
   ],
   "scripts": {
-    "build": "bun run build:native && bun run build:react",
+    "build": "bun run build:native && bun run build:react && bun run build:solid",
     "build:native": "cd packages/native && bun run build",
     "build:native:debug": "cd packages/native && bun run build:debug",
     "build:react": "cd packages/react && bun run build",
-    "test": "cd packages/react && bun run test",
+    "build:solid": "cd packages/solid && bun run build",
+    "check": "bun run lint:native && bun run test && bun run build:react && bun run build:solid && bun run typecheck:examples && bun run check:docs",
+    "check:docs": "node scripts/check-docs.mjs",
+    "lint:native": "cd packages/native && cargo fmt --check && cargo clippy --all-targets -- -D warnings",
+    "test": "bun run test:native && bun run test:react && bun run test:solid",
     "test:native": "cd packages/native && cargo test",
-    "example:counter": "cd examples && bun counter.tsx"
+    "test:react": "cd packages/react && bun run test",
+    "test:solid": "cd packages/solid && bun run test",
+    "typecheck:examples": "bunx tsc -p examples/tsconfig.json",
+    "example:counter": "bun run example:react",
+    "example:react": "cd examples && bun counter.tsx",
+    "example:solid": "cd examples/solid && bun counter.tsx",
+    "tegami": "node scripts/tegami.mts"
   },
   "devDependencies": {
+    "tegami": "^1.4.0",
     "typescript": "^5.9.2"
-  },
-  "dependencies": {
-    "react": "^19.2.0",
-    "react-reconciler": "^0.31.0"
   }
 }

@@ -1,0 +1,155 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  APP_NAME: ratatuix-native
+
+jobs:
+  quality:
+    name: Quality
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.0
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+
+      - uses: actions-rust-lang/setup-rust-toolchain@v1
+        with:
+          components: rustfmt, clippy
+          cache: false
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: packages/native
+
+      - run: bun install --frozen-lockfile
+      - run: bun run lint:native
+      - run: bun run test:native
+      - run: bun run build:react
+      - run: bun run build:solid
+      - run: bun run typecheck:examples
+      - run: bun run check:docs
+
+  native:
+    name: Native — ${{ matrix.target }}
+    runs-on: ${{ matrix.host }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - host: macos-latest
+            target: aarch64-apple-darwin
+          - host: macos-latest
+            target: x86_64-apple-darwin
+          - host: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+          - host: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+          - host: windows-latest
+            target: x86_64-pc-windows-msvc
+          - host: windows-latest
+            target: aarch64-pc-windows-msvc
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.0
+
+      - uses: actions-rust-lang/setup-rust-toolchain@v1
+        with:
+          target: ${{ matrix.target }}
+          cache: false
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: packages/native
+          key: ${{ matrix.target }}
+
+      - run: bun install --frozen-lockfile
+
+      - name: Build native binding
+        working-directory: packages/native
+        run: bun run build --target ${{ matrix.target }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bindings-${{ matrix.target }}
+          path: packages/native/${{ env.APP_NAME }}.*.node
+          if-no-files-found: error
+
+  test-adapters:
+    name: React, Solid, and TestBackend
+    needs: native
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.0
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+
+      - run: bun install --frozen-lockfile
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: bindings-x86_64-unknown-linux-gnu
+          path: packages/native
+
+      - run: bun run test:react
+      - run: bun run test:solid
+
+      - name: Load binding in Node
+        run: node -e "require('./packages/native'); console.log('native binding loaded')"
+
+  load-native:
+    name: Load — ${{ matrix.label }}
+    needs: native
+    runs-on: ${{ matrix.host }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: macOS arm64
+            host: macos-latest
+            artifact: bindings-aarch64-apple-darwin
+          - label: Linux x64
+            host: ubuntu-latest
+            artifact: bindings-x86_64-unknown-linux-gnu
+          - label: Windows x64
+            host: windows-latest
+            artifact: bindings-x86_64-pc-windows-msvc
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: ${{ matrix.artifact }}
+          path: packages/native
+
+      - run: node -e "require('./packages/native'); console.log('native binding loaded')"

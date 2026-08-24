@@ -4,11 +4,11 @@ import type { OpaqueRoot } from "react-reconciler"
 import { ConcurrentRoot } from "react-reconciler/constants.js"
 import { RatatuixRenderer } from "@ratatuix/native"
 import type { EventPayload, TerminalOptions } from "@ratatuix/native"
+import { installProcessCleanup } from "@ratatuix/native/runtime"
 
 import { RatatuixContext } from "../hooks/use-ratatuix.js"
 import type { Container, NativeRenderer } from "../types/host.js"
-import { wrapWithBatching } from "./batch-renderer.js"
-import { clearEventHandlers, handleRatatuixEvent } from "./event-registry.js"
+import { createBatchedRenderer, eventRegistry } from "../runtime.js"
 import { resetIdCounter, setNativeRenderer } from "./host-config.js"
 import { reconciler } from "./reconciler.js"
 
@@ -22,7 +22,7 @@ export function createRenderer(onEvent?: (event: EventPayload) => void): Ratatui
       })
       return
     }
-    handleRatatuixEvent(event)
+    eventRegistry.dispatch(event)
     onEvent?.(event)
   })
 }
@@ -34,9 +34,9 @@ export interface Root {
 
 export function createRoot(nativeRenderer: NativeRenderer): Root {
   let reactContainer: OpaqueRoot | null = null
-  const renderer = wrapWithBatching(nativeRenderer)
+  const renderer = createBatchedRenderer(nativeRenderer)
   setNativeRenderer(renderer)
-  clearEventHandlers()
+  eventRegistry.clearElements()
   const container: Container = { renderer }
 
   // React's public types do not expose the custom-renderer overload. This is
@@ -76,7 +76,7 @@ export function createRoot(nativeRenderer: NativeRenderer): Root {
         reconciler.updateContainer(null, mounted, null, () => {})
       })
       reactContainer = null
-      clearEventHandlers()
+      eventRegistry.clearElements()
     },
   }
 }
@@ -162,24 +162,5 @@ export function resetRender(): void {
   Reflect.deleteProperty(globalThis, RENDER_HOST_KEY)
 }
 
-function installProcessCleanup(renderer: RatatuixRenderer): () => void {
-  const restore = (): void => renderer.shutdown()
-  const interrupt = (): void => {
-    renderer.shutdown()
-    process.exit(130)
-  }
-  const terminate = (): void => {
-    renderer.shutdown()
-    process.exit(143)
-  }
-  process.once("exit", restore)
-  process.once("SIGINT", interrupt)
-  process.once("SIGTERM", terminate)
-  return (): void => {
-    process.off("exit", restore)
-    process.off("SIGINT", interrupt)
-    process.off("SIGTERM", terminate)
-  }
-}
 
 export { reconciler }

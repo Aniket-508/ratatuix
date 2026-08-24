@@ -4,11 +4,14 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "counter": "bun counter.tsx"
+    "counter": "bun counter.tsx",
+    "solid-counter": "cd solid && bun counter.tsx"
   },
   "dependencies": {
     "@ratatuix/react": "workspace:*",
-    "react": "^19.2.0"
+    "@ratatuix/solid": "workspace:*",
+    "react": "^19.2.0",
+    "solid-js": "^1.9.15"
   },
   "devDependencies": {
     "@types/node": "^24.3.0",

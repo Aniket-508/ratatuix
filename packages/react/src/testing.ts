@@ -3,7 +3,7 @@ import { TestRatatuixRenderer } from "@ratatuix/native"
 import type { EventPayload, TerminalSize } from "@ratatuix/native"
 
 import { createRoot, flushSync } from "./reconciler/renderer.js"
-import { handleRatatuixEvent } from "./reconciler/event-registry.js"
+import { eventRegistry } from "./runtime.js"
 import type { NativeRenderer } from "./types/host.js"
 
 export interface TestElement {
@@ -158,7 +158,7 @@ export class TestRenderer implements NativeRenderer {
       const events = this.native.drainEvents()
       if (events.length === 0) return
       for (const event of events) {
-        flushSync(() => handleRatatuixEvent(event))
+        flushSync(() => eventRegistry.dispatch(event))
       }
     }
   }

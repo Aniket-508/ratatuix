@@ -4,6 +4,10 @@ version = "0.1.0"
 edition = "2021"
 license = "Apache-2.0"
 description = "napi-rs bindings that render a retained element tree with ratatui"
+repository = "https://github.com/tarkaworks/ratatuix"
+homepage = "https://github.com/tarkaworks/ratatuix"
+readme = "README.md"
+publish = false
 
 [lib]
 crate-type = ["cdylib", "rlib"]

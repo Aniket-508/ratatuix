@@ -1,27 +1,47 @@
 {
   "name": "@ratatuix/react",
-  "version": "0.1.0",
-  "description": "React reconciler for ratatui through @ratatuix/native",
+  "version": "0.0.0",
+  "description": "React bindings for ratatui through a mutation-based napi-rs renderer",
   "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tarkaworks/ratatuix.git",
+    "directory": "packages/react"
+  },
+  "homepage": "https://github.com/tarkaworks/ratatuix#readme",
+  "bugs": "https://github.com/tarkaworks/ratatuix/issues",
+  "keywords": ["react", "ratatui", "terminal", "tui", "react-reconciler"],
+  "engines": {
+    "node": ">=18"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "sideEffects": false,
   "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
-      "import": "./dist/index.js"
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
     },
     "./testing": {
       "types": "./dist/testing.d.ts",
-      "import": "./dist/testing.js"
+      "import": "./dist/testing.js",
+      "default": "./dist/testing.js"
     },
     "./jsx-runtime": {
       "types": "./jsx-runtime.d.ts",
-      "import": "./jsx-runtime.js"
+      "import": "./jsx-runtime.js",
+      "default": "./jsx-runtime.js"
     },
     "./jsx-dev-runtime": {
       "types": "./jsx-dev-runtime.d.ts",
-      "import": "./jsx-dev-runtime.js"
+      "import": "./jsx-dev-runtime.js",
+      "default": "./jsx-dev-runtime.js"
     }
   },
   "files": [

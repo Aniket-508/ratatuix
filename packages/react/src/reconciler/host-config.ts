@@ -12,11 +12,7 @@ import type {
   PublicInstance,
   TextInstance,
 } from "../types/host.js"
-import {
-  registerEventHandler,
-  unregisterEventHandler,
-  unregisterEventHandlers,
-} from "./event-registry.js"
+import { eventRegistry } from "../runtime.js"
 
 const NoEventPriority = 0
 let elementIdCounter = 0
@@ -66,7 +62,7 @@ function syncEventListeners(id: number, props: Props): void {
   for (const [propName, eventType] of EVENT_PROPS) {
     const handler = props[propName]
     if (!handler) continue
-    registerEventHandler(id, eventType, handler)
+    eventRegistry.register(id, eventType, handler)
     native.setEventListener(id, eventType, true)
   }
 }
@@ -77,10 +73,10 @@ function diffEventListeners(id: number, oldProps: Props, newProps: Props): void 
     const oldHandler = oldProps[propName]
     const newHandler = newProps[propName]
     if (oldHandler && !newHandler) {
-      unregisterEventHandler(id, eventType)
+      eventRegistry.unregister(id, eventType)
       native.setEventListener(id, eventType, false)
     } else if (newHandler && newHandler !== oldHandler) {
-      registerEventHandler(id, eventType, newHandler)
+      eventRegistry.register(id, eventType, newHandler)
       if (!oldHandler) native.setEventListener(id, eventType, true)
     }
   }
@@ -198,7 +194,7 @@ export const hostConfig = {
   },
   insertInContainerBefore(_container: Container, _child: Instance, _before: Instance): void {},
   removeChildFromContainer(_container: Container, child: Instance): void {
-    for (const id of renderer().destroyElement(child.id)) unregisterEventHandlers(id)
+    for (const id of renderer().destroyElement(child.id)) eventRegistry.unregisterElement(id)
   },
 
   prepareForCommit(_container: Container): null {
@@ -296,7 +292,7 @@ export const hostConfig = {
   },
 
   detachDeletedInstance(instance: Instance): void {
-    for (const id of renderer().destroyElement(instance.id)) unregisterEventHandlers(id)
+    for (const id of renderer().destroyElement(instance.id)) eventRegistry.unregisterElement(id)
   },
   getPublicInstance(instance: Instance): PublicInstance {
     return instance
