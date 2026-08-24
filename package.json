@@ -1,0 +1,24 @@
+{
+  "name": "ratatuix",
+  "private": true,
+  "workspaces": [
+    "packages/*",
+    "examples"
+  ],
+  "scripts": {
+    "build": "bun run build:native && bun run build:react",
+    "build:native": "cd packages/native && bun run build",
+    "build:native:debug": "cd packages/native && bun run build:debug",
+    "build:react": "cd packages/react && bun run build",
+    "test": "cd packages/react && bun run test",
+    "test:native": "cd packages/native && cargo test",
+    "example:counter": "cd examples && bun counter.tsx"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.2"
+  },
+  "dependencies": {
+    "react": "^19.2.0",
+    "react-reconciler": "^0.31.0"
+  }
+}
