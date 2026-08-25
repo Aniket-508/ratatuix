@@ -70,7 +70,7 @@ bun run example:solid         # Solid alternate-screen TUI
 The complete check expands to:
 
 ```bash
-turbo run lint typecheck test build check:docs
+turbo run lint typecheck test build check:docs doctor validate
 ```
 
 Individual task families:
@@ -159,6 +159,7 @@ This site lives in `docs/` and is built with [Blume](https://blume.js.org).
 ```bash
 bun run dev:docs     # http://localhost:4321
 bun run build:docs   # emits docs/dist
+bun run doctor:docs  # config, content, and nav diagnostics
 ```
 
 Content lives under `docs/content/docs/`. Each folder's order, title, and icon come from its `meta.ts`, and the sidebar is generated from the directory tree — there is no hand-maintained navigation list.
@@ -169,7 +170,9 @@ Blume rejects unknown frontmatter keys, so a typo fails the build rather than be
 
 Page bodies start at `##`, because the frontmatter `title` is rendered as the page's `h1`. Cross-document links are absolute site paths such as `/core-concepts/layout`.
 
-Repository Markdown links are additionally checked without network access:
+`bun run check` runs both `blume doctor` and `blume validate`, so an unknown frontmatter key or a broken internal link fails the gate rather than shipping.
+
+Repository Markdown links outside the site are additionally checked without network access:
 
 ```bash
 bun run check:docs
