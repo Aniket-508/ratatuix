@@ -1,0 +1,127 @@
+---
+title: Solid test harness
+description: testRender mounts a Solid root against the headless renderer, with the Babel transform supplied by a test preload.
+---
+
+```tsx
+import { createSignal } from "solid-js"
+import { testRender } from "@ratatuix/solid"
+
+const [count, setCount] = createSignal(0)
+const app = testRender(() => <text testId="count">Count: {count()}</text>, {
+  width: 20,
+  height: 3,
+})
+
+setCount(1)
+app.flush()
+```
+
+Signal changes call `replaceText`, keyed `<For>` updates call the universal array reconciler, and host operations enter the same native mutation batches React uses.
+
+## The test preload is mandatory
+
+Solid tests need the Babel transform, so `bunfig.toml` needs the preload in **both** places — the top level for application code, and `[test]` for the test files themselves:
+
+```toml title="bunfig.toml"
+preload = ["./src/compiler/preload.ts"]
+
+[test]
+preload = ["./src/compiler/preload.ts"]
+```
+
+Consumers use the published entry point instead:
+
+```toml title="bunfig.toml"
+preload = ["@ratatuix/solid/preload"]
+
+[test]
+preload = ["@ratatuix/solid/preload"]
+```
+
+Without the `[test]` preload, JSX in test files is never transformed and nothing renders.
+
+## testRender
+
+```ts
+testRender(node: () => JSX.Element, options?: { width?: number; height?: number }): SolidTestRoot
+
+interface SolidTestRoot {
+  root: Root
+  renderer: SolidTestRenderer
+  flush(): boolean
+  dispose(): void
+}
+```
+
+`createTestRoot` is an **alias** of `testRender`, provided for symmetry with the React harness.
+
+## SolidTestRenderer
+
+:::note[It is not a NativeRenderer]
+`SolidTestRenderer` exposes no mutation methods, because Solid's own reconciler drives those. It is a query and input surface only. This is the one place the two harnesses genuinely differ in shape.
+:::
+
+Queries and controls: `flush()` (Solid flush, then native flush), `resize`, `getWindowSize`, `getDrawCount`, `getScreenLines`, `getScreenText`, `getAllText`, `getPaintedText`, `getTree`, `getElementBounds`, `getRootId`, `getFocusedElement`, `getScrollOffset`, `scrollTo` (auto-flushes), `simulateClick`, `simulateKey`, `focusElement`, `getByTestId`, `getByText`, `getByType`, and `dispose()`.
+
+Semantics match the [React harness](/testing/react) method for method. `TestLocator` is identical in both.
+
+## Flush before asserting
+
+Solid batches host mutations into a microtask, so a signal write is not painted yet when the setter returns. Call `flush()` first:
+
+```tsx
+setCount(1)
+app.flush()
+expect(app.renderer.getScreenText()).toContain("Count: 1")
+```
+
+## A complete test
+
+```tsx
+/** @jsxImportSource @ratatuix/solid */
+import { expect, test } from "bun:test"
+import { createSignal } from "solid-js"
+import { testRender } from "@ratatuix/solid"
+
+test("a signal write updates only the changed text", () => {
+  const [count, setCount] = createSignal(0)
+  const app = testRender(() => <text testId="count">Count: {count()}</text>, {
+    width: 20,
+    height: 3,
+  })
+
+  expect(app.renderer.getScreenText()).toContain("Count: 0")
+
+  const before = app.renderer.getDrawCount()
+  setCount(1)
+  app.flush()
+
+  expect(app.renderer.getScreenText()).toContain("Count: 1")
+  expect(app.renderer.getDrawCount()).toBe(before + 1)
+
+  // An unchanged tree must not draw again.
+  expect(app.flush()).toBe(false)
+
+  app.dispose()
+})
+```
+
+## Native clicks reach Solid signals
+
+`getByTestId(...).click()` goes through native hit testing and lands in a Solid handler, exactly as in production:
+
+```tsx
+const app = testRender(() => (
+  <text testId="bump" onClick={() => setCount((n) => n + 1)}>
+    Count: {count()}
+  </text>
+))
+
+app.renderer.getByTestId("bump").click()
+app.flush()
+```
+
+## See also
+
+[Testing](/testing) · [React test harness](/testing/react) · [Solid adapter](/adapters/solid)

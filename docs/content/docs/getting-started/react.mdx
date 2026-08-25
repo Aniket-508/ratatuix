@@ -100,6 +100,10 @@ React has no global keyboard hook. The pattern above is the idiomatic workaround
 
 An element is focusable when `tabIndex` is set **or** it has a `keyDown`, `keyUp`, `focus`, or `blur` listener — so the root above would in fact be focusable from its handler alone. The explicit `tabIndex={0}` documents the intent.
 
+:::tip[Solid differs here]
+The Solid adapter has a genuine global `useKeyboard()` that needs no focused element. See [Adapters](/adapters).
+:::
+
 ## What `render` returns
 
 ```ts

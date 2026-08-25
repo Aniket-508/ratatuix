@@ -7,3 +7,7 @@ dist/
 .DS_Store
 *.log
 screenshots/
+coverage/
+packages/native/artifacts/
+packages/native/npm/
+packages/native/pkg.tgz

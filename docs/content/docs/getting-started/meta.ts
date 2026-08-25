@@ -6,6 +6,7 @@ export default defineMeta({
   order: 1,
   pages: [
     "react",
+    "solid",
     "runtime-support",
   ],
 });

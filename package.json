@@ -21,8 +21,10 @@
     "build:native": "turbo run build --filter=@ratatuix/native",
     "build:native:debug": "turbo run build:debug --filter=@ratatuix/native",
     "build:react": "turbo run build --filter=@ratatuix/react",
+    "build:solid": "turbo run build --filter=@ratatuix/solid",
     "build:docs": "turbo run build --filter=docs",
-    "check": "turbo run lint typecheck test build doctor validate",
+    "check": "turbo run lint typecheck test build check:docs doctor validate",
+    "check:docs": "node scripts/check-docs.mjs",
     "dev": "turbo run dev",
     "dev:docs": "turbo run dev --filter=docs",
     "doctor:docs": "turbo run doctor --filter=docs",
@@ -30,15 +32,16 @@
     "test": "turbo run test",
     "test:native": "turbo run test --filter=@ratatuix/native",
     "test:react": "turbo run test --filter=@ratatuix/react",
+    "test:solid": "turbo run test --filter=@ratatuix/solid",
     "typecheck": "turbo run typecheck",
-    "example:counter": "cd examples && bun counter.tsx"
+    "example:counter": "bun run example:react",
+    "example:react": "cd examples && bun counter.tsx",
+    "example:solid": "cd examples/solid && bun counter.tsx",
+    "tegami": "node scripts/tegami.mts"
   },
   "devDependencies": {
+    "tegami": "^1.4.0",
     "turbo": "^2.10.11",
     "typescript": "^5.9.2"
-  },
-  "dependencies": {
-    "react": "^19.2.0",
-    "react-reconciler": "^0.31.0"
   }
 }

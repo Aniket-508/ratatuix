@@ -1,14 +1,41 @@
 {
   "name": "@ratatuix/native",
-  "version": "0.1.0",
-  "description": "napi-rs bindings for a retained React element tree rendered by ratatui",
+  "version": "0.0.0",
+  "description": "Native napi-rs bridge from a retained React element tree to ratatui",
   "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tarkaworks/ratatuix.git",
+    "directory": "packages/native"
+  },
+  "homepage": "https://github.com/tarkaworks/ratatuix#readme",
+  "bugs": "https://github.com/tarkaworks/ratatuix/issues",
+  "keywords": ["react", "ratatui", "terminal", "tui", "napi-rs"],
+  "engines": {
+    "node": ">=18"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
   "main": "index.js",
   "types": "index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "require": "./index.js",
+      "default": "./index.js"
+    },
+    "./runtime": {
+      "types": "./runtime.d.mts",
+      "import": "./runtime.mjs"
+    }
+  },
   "files": [
     "index.js",
     "index.d.ts",
-    "*.node"
+    "runtime.mjs",
+    "runtime.d.mts"
   ],
   "napi": {
     "binaryName": "ratatuix-native",
@@ -25,6 +52,9 @@
     "build": "napi build --platform --release",
     "build:debug": "napi build --platform",
     "artifacts": "napi artifacts",
+    "npm:dirs": "napi create-npm-dirs",
+    "prepublish:dry": "napi pre-publish -t npm --no-gh-release --dry-run",
+    "prepublishOnly": "napi pre-publish -t npm --no-gh-release",
     "lint": "cargo fmt --check && cargo clippy --all-targets -- -D warnings",
     "test": "cargo test"
   },

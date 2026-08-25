@@ -1,9 +1,9 @@
 ---
 title: ratatuix
-description: React bindings for ratatui. Render a reactive component tree directly into a terminal through a native Rust renderer.
+description: React and SolidJS bindings for ratatui. Render reactive component trees directly into a terminal through a native Rust renderer.
 ---
 
-ratatuix renders React component trees straight into a terminal. There is no DOM, no browser, no Electron process, and no serialized application tree. React's reconciler sends fine-grained mutations over a napi-rs bridge; Rust retains the element tree, lays it out with [Taffy](https://github.com/DioxusLabs/taffy), and paints it with [ratatui](https://github.com/ratatui/ratatui).
+ratatuix renders React and SolidJS component trees straight into a terminal. There is no DOM, no browser, no Electron process, and no serialized application tree. Your reconciler sends fine-grained mutations over a napi-rs bridge; Rust retains the element tree, lays it out with [Taffy](https://github.com/DioxusLabs/taffy), and paints it with [ratatui](https://github.com/ratatui/ratatui).
 
 ```tsx title="counter.tsx"
 import { useState } from "react"
@@ -32,7 +32,7 @@ bun counter.tsx
 
 <CardGroup cols={2}>
   <Card title="Getting started" href="/getting-started" icon="rocket">
-    Install the adapter and put a live counter on screen.
+    Install a framework adapter and put a live counter on screen.
   </Card>
   <Card title="Architecture" href="/core-concepts/architecture" icon="layers">
     How the reconciler, the retained tree, and the painter fit together.
@@ -47,7 +47,7 @@ bun counter.tsx
 
 ## What it gives you
 
-- **A real reconciler host.** [`@ratatuix/react`](/adapters/react) drives a genuine `react-reconciler` in mutation mode. Host instances hold only an ID, a type, and props — Rust owns everything visible.
+- **Two adapters, one renderer.** [`@ratatuix/react`](/adapters/react) drives a real `react-reconciler` host; [`@ratatuix/solid`](/adapters/solid) drives Solid's universal renderer. Both sit on the same Rust core.
 - **Terminal cells, not pixels.** Every number in a style is a cell — one column wide, one row tall. Flexbox comes from Taffy, so [layout](/core-concepts/layout) behaves the way you already expect.
 - **Redraw only on change.** A monotonic revision counter gates every paint, and ratatui diffs the buffer to emit only the cells that actually moved. See [the redraw model](/core-concepts/redraw).
 - **Real terminal input.** Mouse, keyboard, focus traversal, bracketed paste, wheel scrolling, and resize — all delivered as [events](/core-concepts/events) that bubble target-to-root.
@@ -58,7 +58,7 @@ bun counter.tsx
 ratatuix follows the architecture of [gpuix](https://github.com/remorses/gpuix), adapted for a terminal. The mutation protocol, package split, and retained-tree design carry over directly. Two things deliberately do not:
 
 :::note[Redraw is event-driven, not per-frame]
-gpuix redraws continuously on every GPU frame, because that is how GPUI works. A terminal must not be driven that way. ratatuix paints only when a mutation actually changes the tree, and never runs an idle timer or frame loop. `requiresTick()` returns `false` and `tick()` is a no-op kept only for API compatibility.
+gpuix repaints every GPU frame because that is how GPUI works. A terminal must not be driven that way. ratatuix paints only when a mutation actually changes the tree, and never runs an idle timer or frame loop. `requiresTick()` returns `false` and `tick()` is a no-op kept only for API compatibility.
 :::
 
 Styling is the other divergence. Properties with no terminal meaning — `borderRadius`, `boxShadow`, `opacity`, `fontSize`, `fontWeight`, `cursor`, `borderWidth` — are silently ignored rather than approximated, so a style object copied from a web codebase still applies its usable half. [Styling](/core-concepts/styling) covers what survives the port.
@@ -68,5 +68,5 @@ Styling is the other divergence. Properties with no terminal meaning — `border
 The renderer is complete for `div` and `text` with flex layout, borders, colors, Unicode-correct text wrapping, scrolling, focus, and the full input pipeline. Read [Elements](/elements) for the supported host elements and [Reference](/reference) for the exact API surface.
 
 :::warning[Native modules cannot be hot-reloaded]
-Node and Bun cannot unload a `.node` addon from a live process. After changing Rust code, rebuild and restart the process. React-only edits remount fine under `bun --hot`.
+Node and Bun cannot unload a `.node` addon from a live process. After changing Rust code, rebuild and restart the process. Adapter-only edits remount fine under `bun --hot`.
 :::

@@ -7,7 +7,7 @@ ratatuix tests behaviour at three layers:
 
 <Steps>
   <Step title="Rust unit tests">Retained mutations, layout, Unicode wrapping, paint, colors, scrolling, and native event state.</Step>
-  <Step title="React tests">Vitest against the native `TestRatatuixRenderer` and ratatui's `TestBackend`.</Step>
+  <Step title="Framework tests">React/Vitest and Solid/Bun against the native `TestRatatuixRenderer` and ratatui's `TestBackend`.</Step>
   <Step title="PTY smoke tests">Real alternate-screen lifecycle and crossterm input, which nothing headless can prove.</Step>
 </Steps>
 
@@ -15,8 +15,8 @@ ratatuix tests behaviour at three layers:
   <Card title="React test harness" href="/testing/react" icon="atom">
     `createTestRoot`, locators, and synchronous input simulation.
   </Card>
-  <Card title="The redraw model" href="/core-concepts/redraw" icon="activity">
-    The invariant the harness lets you assert directly.
+  <Card title="Solid test harness" href="/testing/solid" icon="zap">
+    `testRender`, signal flushing, and the required test preload.
   </Card>
 </CardGroup>
 
@@ -26,9 +26,9 @@ ratatuix tests behaviour at three layers:
 bun run test
 ```
 
-That runs native Cargo tests and React Vitest tests.
+That runs native Cargo tests, React Vitest tests, and compiler-transformed Solid Bun tests.
 
-The complete local gate adds formatting, Clippy, package builds, example type checking, and documentation checks:
+The complete local gate adds formatting, Clippy, package builds, example type checking, and documentation links:
 
 ```bash
 bun run check
@@ -39,15 +39,18 @@ Individual commands:
 ```bash
 bun run test:native
 bun run test:react
+bun run test:solid
 bun run lint
 bun run typecheck
+bun run check:docs
 ```
 
-React tests need a native binding for the current platform. Build it first after a Rust change:
+Framework-adapter tests need a native binding for the current platform. Build it first after a Rust change:
 
 ```bash
 bun run build:native:debug
 bun run test:react
+bun run test:solid
 ```
 
 ## There is no shadow tree
@@ -108,7 +111,7 @@ expect(app.renderer.flush()).toBe(false)
 expect(app.renderer.getDrawCount()).toBe(before)
 ```
 
-No retained revision change means no ratatui frame. One flushed React commit should cause exactly one additional draw:
+No retained revision change means no ratatui frame. One flushed React commit or Solid signal update should cause exactly one additional draw:
 
 ```tsx
 const before = app.renderer.getDrawCount()
@@ -212,10 +215,11 @@ New tests should defend observable contracts or mutation invariants, not source 
 
 ## Real PTY smoke test
 
-`TestBackend` cannot prove raw-mode restoration or crossterm's actual input path. Before a release, run the real example:
+`TestBackend` cannot prove raw-mode restoration or crossterm's actual input path. Before a release, run both adapters:
 
 ```bash
-bun run example:counter
+bun run example:react
+bun run example:solid
 ```
 
 Verify that:
@@ -231,4 +235,4 @@ CI additionally loads the built native addon under Node on macOS arm64, Linux x6
 
 ## See also
 
-[React test harness](/testing/react) · [The redraw model](/core-concepts/redraw) · [Contributing](/contributing)
+[React test harness](/testing/react) · [Solid test harness](/testing/solid) · [The redraw model](/core-concepts/redraw) · [Contributing](/contributing)

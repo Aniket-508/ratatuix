@@ -1,0 +1,4 @@
+preload = ["./src/compiler/preload.ts"]
+
+[test]
+preload = ["./src/compiler/preload.ts"]

@@ -3,7 +3,7 @@ title: Native runtime
 description: The NativeRenderer contract, mutation batching, and the event registry, for custom hosts and tooling.
 ---
 
-`@ratatuix/native/runtime` holds the framework-neutral half of the bridge. The React adapter builds on it, and does not re-export it.
+`@ratatuix/native/runtime` holds the framework-neutral half of the bridge. Both adapters build on it; neither re-exports it.
 
 ```ts
 import { EventRegistry, wrapWithBatching, installProcessCleanup } from "@ratatuix/native/runtime"
@@ -12,7 +12,7 @@ import { EventRegistry, wrapWithBatching, installProcessCleanup } from "@ratatui
 Exported types: `NativeRenderer`, `NativeValue`, `RatatuixEventLike`, `BatchingOptions`, `MutationTuple`, `HostElementType`, `StyleDesc`, and the style enums.
 
 :::note
-These are not re-exported by `@ratatuix/react`. Import them from the native package when writing a custom host or tooling.
+These are not re-exported by `@ratatuix/react` or `@ratatuix/solid`. Import them from the native package when writing a custom host or tooling.
 :::
 
 ## The NativeRenderer contract
@@ -86,7 +86,7 @@ class EventRegistry<Event> {
 }
 ```
 
-The adapter instantiates its own registry, so a host that mounts more than one renderer never shares handler tables between them.
+Each adapter instantiates **its own** registry, so React and Solid handler tables never share state within one process.
 
 `dispatch` invokes at most one handler per element-and-event pair, plus every global subscriber. Bubbling is not performed here — Rust emits one payload per listening ancestor, so the registry only has to route each payload to its own element. See [Events](/core-concepts/events).
 

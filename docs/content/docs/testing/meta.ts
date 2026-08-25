@@ -6,5 +6,6 @@ export default defineMeta({
   order: 6,
   pages: [
     "react",
+    "solid",
   ],
 });

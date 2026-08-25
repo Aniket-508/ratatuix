@@ -75,6 +75,7 @@ flowchart TD
 ```
 
 - React's single crossing is `resetAfterCommit`.
+- Solid coalesces via a microtask (`scheduleCommit`).
 - `applyBatch` compares the revision before and after applying the batch and requests a draw only if it moved.
 - The queue survives a throw, so JavaScript and Rust cannot silently diverge into different trees.
 

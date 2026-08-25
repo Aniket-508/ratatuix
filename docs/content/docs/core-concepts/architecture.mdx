@@ -1,17 +1,19 @@
 ---
 title: Architecture
-description: A React adapter over a Rust terminal host, following gpuix's split between a framework adapter and a native retained element tree.
+description: React and SolidJS adapters over one Rust terminal host, following gpuix's split between a framework adapter and a native retained element tree.
 ---
 
-ratatuix puts a React adapter over a Rust terminal host. It follows [gpuix](https://github.com/remorses/gpuix)'s split between a JavaScript framework adapter and a native retained element tree, while replacing GPU-window behaviour with ratatui and crossterm.
+ratatuix has React and SolidJS adapters over one Rust terminal host. It follows [gpuix](https://github.com/remorses/gpuix)'s split between a JavaScript framework adapter and a native retained element tree, while replacing GPU-window behaviour with ratatui and crossterm. The Solid adapter additionally follows OpenTUI's universal-renderer/compiler pattern.
 
 ## Package boundary
 
 ```text
-packages/react ── react-reconciler ──► @ratatuix/native/runtime
-                                                │
-                                                ▼ napi
-                                       RatatuixRenderer
+packages/react ── react-reconciler ──┐
+                                     │
+packages/solid ── Solid universal ───┼──► @ratatuix/native/runtime
+                 JSX compiler        │          │
+                                     │          ▼ napi
+                                     └──► RatatuixRenderer
                                                 │
                                                 ├── RetainedTree
                                                 ├── Taffy layout
@@ -19,7 +21,7 @@ packages/react ── react-reconciler ──► @ratatuix/native/runtime
                                                 └── crossterm input
 ```
 
-The framework package owns its component lifecycle and event closures. `@ratatuix/native/runtime` owns the batching contract, event-registry implementation, style types, and process cleanup — all of it framework-neutral, so the native core never depends on React. Rust never stores a React fiber or a JavaScript closure. It receives numeric element IDs, strings, style data, listener flags, and ordered child mutations.
+Each framework package owns its component lifecycle and event closures. `@ratatuix/native/runtime` owns the shared batching contract, event-registry implementation, style types, and process cleanup. Rust never stores a React fiber, a Solid owner, or a JavaScript closure. It receives numeric element IDs, strings, style data, listener flags, and ordered child mutations.
 
 ## Mutation protocol
 
@@ -46,7 +48,7 @@ JavaScript allocates monotonically increasing numeric IDs. Rust converts them to
 
 ### One crossing per commit
 
-The adapter calls several host methods during one commit. `wrapWithBatching()` records each operation as a tuple:
+Framework adapters call several host methods during one reactive update. `wrapWithBatching()` records each operation as a tuple:
 
 ```json
 [
@@ -58,7 +60,7 @@ The adapter calls several host methods during one commit. `wrapWithBatching()` r
 ]
 ```
 
-React flushes from `resetAfterCommit()`. The batching proxy serializes the tuple array once and invokes `applyBatch()` once.
+React flushes from `resetAfterCommit()`. Solid schedules one microtask commit and also exposes an explicit root flush for tests. In both cases the batching proxy serializes the tuple array once and invokes `applyBatch()` once.
 
 :::note
 This is not a serialized UI tree. The payload stays a list of fine-grained mutations produced by the framework's own diff.
@@ -97,6 +99,26 @@ The important host callbacks are:
 | `resetAfterCommit` | flush the mutation batch |
 
 The host re-sends a complete per-element style object during `commitUpdate`. Rust compares it against the retained style before advancing the revision. That avoids JavaScript style-diff edge cases without producing redundant terminal frames — see [the redraw model](/core-concepts/redraw).
+
+## Solid host nodes
+
+Solid's compiler targets the universal renderer exports from `@ratatuix/solid`: `createElement`, `createTextNode`, `insert`, `insertNode`, `spread`, `setProp`, `effect`, and `memo`.
+
+`RatatuixNode` is a thin local reconciliation handle with an ID, host type, parent, and ordered children. The local links exist because Solid's universal array reconciler asks for parent, first-child, and next-sibling relationships. Visible state stays authoritative in Rust.
+
+| Solid host operation | Native mutation |
+| --- | --- |
+| `createElement` | `createElement` |
+| `createTextNode` / `replaceText` | `createElement("text")`, `setText` |
+| `insertNode` | `appendChild` or `insertBefore` |
+| `removeNode` | `removeChild`, then deferred recursive `destroyElement` |
+| `setProperty("style")` | complete `setStyle` |
+| event property | JS registry update and native listener flag |
+| `testId`, `autoFocus`, `tabIndex` | `setCustomProp` |
+
+Destruction is deferred one microtask after removal. Solid can remove and synchronously reinsert the same node while reconciling a keyed collection; the deferred check distinguishes a move from a real deletion.
+
+Production uses the bundled Bun preload or a Vite Solid plugin configured with `generate: "universal"` and `moduleName: "@ratatuix/solid"`. The package vendors Solid's small universal reconciler under its original MIT license so it can pin the terminal client runtime explicitly.
 
 ## Retained tree
 
@@ -159,6 +181,7 @@ There is no JavaScript frame timer and no native render spin loop.
 ```mermaid
 flowchart LR
   A[React commit] --> D[coalesced Draw command]
+  B[Solid update] --> D
   C[native scroll] --> D
   E[TTY resize] --> D
   D --> F{retained revision changed?}
@@ -166,7 +189,7 @@ flowchart LR
   F -- yes --> H[draw + ratatui cell diff]
 ```
 
-`draw_queued` allows only one outstanding ordinary draw command. If several React commits arrive while the terminal thread is busy, the eventual draw sees the newest tree.
+`draw_queued` allows only one outstanding ordinary draw command. If several React commits or Solid updates arrive while the terminal thread is busy, the eventual draw sees the newest tree.
 
 A draw is forced only for initialization or a resize. Otherwise the last painted revision must differ from the retained revision.
 
@@ -178,7 +201,7 @@ Production uses three execution contexts:
 
 | Context | Responsibility |
 | --- | --- |
-| Node/Bun thread | React reactivity, mutation batching, JS event closures |
+| Node/Bun thread | React or Solid reactivity, mutation batching, JS event closures |
 | terminal thread | terminal lifecycle, retained rendering, input dispatch decisions |
 | input thread | `crossterm::event::poll/read`, forwarding input to the terminal thread |
 
@@ -195,14 +218,14 @@ flowchart TD
   C -->|EventPayload per listening ancestor| D[ThreadsafeFunction, non-blocking]
   D --> E[Node event loop]
   E --> F[Map elementId to Map eventType to closure]
-  F --> G[React handler]
+  F --> G[React/Solid handler]
   G --> H[reactive update]
   H --> I[mutation commit]
 ```
 
 Rust stores only whether an element listens for an event. Closures never cross the FFI boundary. Payloads bubble in target-to-root order.
 
-Mouse coordinates are terminal columns and rows. Wheel deltas are rows and columns. Resize events use element ID `0` and feed React's `useTerminalSize()` through a global native-event subscription. [Events](/core-concepts/events) documents the handler set.
+Mouse coordinates are terminal columns and rows. Wheel deltas are rows and columns. Resize events use element ID `0` and feed React's `useTerminalSize()` or Solid's `useTerminalDimensions()` through a global native-event subscription. [Events](/core-concepts/events) documents the handler set.
 
 ## Focus
 
@@ -245,4 +268,4 @@ It does not use a PTY and does not parse ANSI output. Tests inspect the same cel
 
 ## See also
 
-[The redraw model](/core-concepts/redraw) · [Native runtime](/reference/native-runtime) · [React adapter](/adapters/react) · [Testing](/testing)
+[The redraw model](/core-concepts/redraw) · [Native runtime](/reference/native-runtime) · [React adapter](/adapters/react) · [Solid adapter](/adapters/solid)

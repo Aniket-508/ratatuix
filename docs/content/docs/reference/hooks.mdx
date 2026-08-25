@@ -1,7 +1,11 @@
 ---
 title: Hooks and primitives
-description: The React hooks the adapter exposes, with exact signatures.
+description: React hooks and Solid primitives, with exact signatures and the capabilities only one adapter has.
 ---
+
+The two adapters expose different sets. This page is the authoritative list; [Adapters](/adapters) has the comparison table.
+
+## React
 
 ```ts
 useRatatuix(): NativeRenderer | null
@@ -27,8 +31,6 @@ useTerminalSize(): TerminalSize
   }}
 />
 
-## Reading the terminal size
-
 ```tsx
 import { useTerminalSize } from "@ratatuix/react"
 
@@ -38,29 +40,75 @@ function StatusBar() {
 }
 ```
 
-`useTerminalSize` seeds from `renderer.getWindowSize()`, falling back to `{ width: 0, height: 0 }` when there is no renderer yet, and re-subscribes if the renderer changes.
+:::note[React has no keyboard or paste hook]
+There is no `useKeyboard` and no `usePaste`. Handle global keys with `onKeyDown` on a focused element — put `tabIndex={0}` and `autoFocus` on your root, and rely on keyboard events bubbling to it. See [React adapter](/adapters/react).
+:::
 
-## Reaching the renderer directly
+## Solid
 
-`useRatatuix()` returns `null` outside a root, which is useful when a component may render in a non-terminal context. `useRatatuixRequired()` throws instead, which is what you want when the renderer is a hard requirement:
+```ts
+useRenderer(): NativeRenderer
+useTerminalDimensions(): Accessor<TerminalSize>
+onResize(handler: (size: TerminalSize) => void): void
+useKeyboard(handler: (event: EventPayload) => void, options?: KeyboardOptions): void
+usePaste(handler: (event: EventPayload) => void): void
 
-```tsx
-import { useRatatuixRequired } from "@ratatuix/react"
-
-function ScrollReset({ id }: { id: number }) {
-  const renderer = useRatatuixRequired()
-  return <text onClick={() => renderer.scrollTo?.(id, 0, 0)}>top</text>
+interface KeyboardOptions {
+  event?: "keyDown" | "keyUp"
 }
 ```
 
-## There is no keyboard or paste hook
+<TypeTable
+  type={{
+    useRenderer: {
+      type: "() => NativeRenderer",
+      description: "The active native renderer.",
+    },
+    useTerminalDimensions: {
+      type: "() => Accessor<TerminalSize>",
+      description: "A signal accessor for the terminal size in cells.",
+    },
+    onResize: {
+      type: "(handler: (size: TerminalSize) => void) => void",
+      description: "Imperative resize subscription, cleaned up automatically.",
+    },
+    useKeyboard: {
+      type: "(handler, options?) => void",
+      description:
+        "Global key handler registered on the root container. Defaults to keyDown; pass event: keyUp to switch.",
+    },
+    usePaste: {
+      type: "(handler) => void",
+      description: "Global bracketed-paste handler registered on the root container.",
+    },
+  }}
+/>
 
-Global keys are handled with `onKeyDown` on a focused element. Put `tabIndex={0}` and `autoFocus` on your root and rely on keyboard events bubbling to it — see [React adapter](/adapters/react).
+```tsx
+/** @jsxImportSource @ratatuix/solid */
+import { useKeyboard, useTerminalDimensions } from "@ratatuix/solid"
+
+function StatusBar() {
+  const size = useTerminalDimensions()
+  useKeyboard((event) => {
+    if (event.key === "r") refresh()
+  })
+  return <text>{size().width}x{size().height}</text>
+}
+```
+
+Because `useKeyboard` and `usePaste` register on the **root container**, they are genuinely global and need nothing focused.
+
+All Solid primitives auto-clean via `onCleanup`, and all throw when used outside a root:
+
+```text
+Ratatuix Solid hook used outside render()
+```
 
 ## Resize has no prop form
 
-There is no `onResize` element prop. Resize is emitted with `elementId: 0` and reaches you through `useTerminalSize()`, or through `EventRegistry.subscribe("resize", handler)` — see [Native runtime](/reference/native-runtime).
+Neither adapter has an `onResize` element prop. Resize is emitted with `elementId: 0` and reaches you only through these subscriptions, or through `EventRegistry.subscribe("resize", handler)` — see [Native runtime](/reference/native-runtime).
 
 ## See also
 
-[React adapter](/adapters/react) · [Event payload](/reference/events) · [Render API](/reference/render-api)
+[Adapters](/adapters) · [Event payload](/reference/events) · [Render API](/reference/render-api)

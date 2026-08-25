@@ -1,6 +1,6 @@
 ---
 title: Render API
-description: render, createRoot, terminal options, shutdown, and the native terminal lifecycle.
+description: render, createRoot, terminal options, shutdown, and the native lifecycle for both adapters.
 ---
 
 ## Terminal options
@@ -56,7 +56,7 @@ interface RenderOptions extends TerminalOptions {
   }}
 />
 
-## Rendering
+## React
 
 ```ts
 render(node: ReactNode, options?: RenderOptions): Root
@@ -71,11 +71,35 @@ interface Root {
 }
 ```
 
-`render` creates and initialises the native renderer on its first call, installs process cleanup, and returns a `Root`. `createRoot` is the lower-level form for when you already hold a renderer — pass a `TestRatatuixRenderer` to render headlessly.
+## Solid
+
+```ts
+render(node: () => JSX.Element, options?: RenderOptions): Root
+createRoot(renderer: NativeRenderer, node: () => JSX.Element): Root
+createRenderer(onEvent?: (event: EventPayload) => void): RatatuixRenderer
+shutdown(): void
+resetRender(): void
+
+interface Root {
+  readonly renderer: NativeRenderer
+  readonly solid: SolidRoot
+  flush(): void
+  dispose(): void
+}
+```
+
+:::warning[The signatures genuinely differ]
+Solid's `render` takes a **thunk**, and its `Root` has `flush`/`dispose` rather than `render`/`unmount`. The two `Root` types share a name and nothing else.
+:::
 
 ## Hot-reload slots
 
-`render` stores the renderer on a `globalThis` slot keyed `__ratatuixRenderHost`, so a hot reload remounts onto the same TTY instead of opening a second terminal.
+`render` stores the renderer on a `globalThis` slot so a hot reload remounts onto the same TTY instead of opening a second terminal:
+
+| Adapter | Slot key |
+| --- | --- |
+| React | `__ratatuixRenderHost` |
+| Solid | `__ratatuixSolidRenderHost` |
 
 Only the first `render` call creates the native renderer, initialises the terminal, and installs process cleanup.
 
@@ -103,7 +127,7 @@ Setup enters raw mode and the alternate screen, sets the title, and conditionall
 installProcessCleanup(renderer): () => void
 ```
 
-Registers handlers for `exit`, `SIGINT` (exiting 130), and `SIGTERM` (exiting 143), and returns a remover. The adapter installs it on first render.
+Registers handlers for `exit`, `SIGINT` (exiting 130), and `SIGTERM` (exiting 143), and returns a remover. Both adapters install it on first render.
 
 ### Compatibility no-ops
 

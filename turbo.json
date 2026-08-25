@@ -22,6 +22,9 @@
     "validate": {
       "dependsOn": ["build"]
     },
+    "//#check:docs": {
+      "inputs": ["scripts/check-docs.mjs", "**/*.md"]
+    },
     "dev": {
       "cache": false,
       "persistent": true

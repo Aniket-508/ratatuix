@@ -11,7 +11,7 @@ description: The exact public API surface of every ratatuix package.
     Every field on an event, and every key name.
   </Card>
   <Card title="Hooks and primitives" href="/reference/hooks" icon="anchor">
-    The React hooks, with exact signatures.
+    React hooks and Solid primitives, side by side.
   </Card>
   <Card title="Render API" href="/reference/render-api" icon="play">
     `render`, `createRoot`, terminal options, and lifecycle.
@@ -27,8 +27,9 @@ description: The exact public API surface of every ratatuix package.
 | --- | --- |
 | `@ratatuix/native` | `.`, `./runtime` |
 | `@ratatuix/react` | `.`, `./testing`, `./jsx-runtime`, `./jsx-dev-runtime` |
+| `@ratatuix/solid` | `.`, `./testing`, `./jsx-runtime`, `./jsx-dev-runtime`, `./bun-plugin`, `./preload` |
 
-Peer dependency: React `^18 || ^19`. Node `>=18`.
+Peer dependencies: React `^18 || ^19`, Solid `^1.9.15`. Node `>=18`.
 
 ## Exports by package
 
@@ -42,14 +43,23 @@ Peer dependency: React `^18 || ^19`. Node `>=18`.
 | `flushSync`, `reconciler` | [React adapter](/adapters/react) |
 | `RatatuixRenderer`, `TestRatatuixRenderer` | [Native runtime](/reference/native-runtime) |
 
+### `@ratatuix/solid`
+
+| Export | Documented in |
+| --- | --- |
+| `render`, `createRoot`, `createRenderer`, `shutdown`, `resetRender` | [Render API](/reference/render-api) |
+| `useRenderer`, `useTerminalDimensions`, `onResize`, `useKeyboard`, `usePaste` | [Hooks and primitives](/reference/hooks) |
+| `testRender`, `createTestRoot`, `SolidTestRenderer`, `TestLocator` | [Solid test harness](/testing/solid) |
+| `createElement`, `createTextNode`, `insert`, `insertNode`, `spread`, `setProp`, `effect`, `memo`, `createComponent`, `mergeProps`, `use` | [Solid adapter](/adapters/solid) — compiler output, not a human API |
+
 ### `@ratatuix/native/runtime`
 
 | Export | Documented in |
 | --- | --- |
 | `EventRegistry`, `wrapWithBatching`, `installProcessCleanup` | [Native runtime](/reference/native-runtime) |
 
-These are not re-exported by the adapter barrel.
+These are not re-exported by either adapter barrel.
 
 ## Element and style types
 
-`div` and `text` are the only host elements — see [Elements](/elements). The shared types `StyleDesc`, `DimensionValue`, `BorderStyle`, `Overflow`, `TextAlign`, and `WhiteSpace` are re-exported by `@ratatuix/react`.
+`div` and `text` are the only host elements — see [Elements](/elements). Shared types `StyleDesc`, `DimensionValue`, `BorderStyle`, `Overflow`, `TextAlign`, and `WhiteSpace` are re-exported by both adapters.

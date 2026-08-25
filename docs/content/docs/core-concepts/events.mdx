@@ -76,15 +76,22 @@ Both are consumed for focus traversal and return before dispatch. Do not treat T
 
 Resize is emitted with `elementId: 0` and has no `onResize` prop. Consume it through a subscription instead:
 
-- `useTerminalSize()` — the React hook
-- `EventRegistry.subscribe("resize", handler)` — the underlying subscription
+- React — `useTerminalSize()`
+- Solid — `useTerminalDimensions()` or `onResize()`
+- Either — `EventRegistry.subscribe("resize", handler)`
 
 ## Only three non-style props cross the boundary
 
 `autoFocus`, `tabIndex`, and `testId`. Any other unrecognised prop is silently dropped by both adapters — there is no passthrough for arbitrary attributes.
 
-## Handling input
+:::info[Solid accepts a little more]
+The Solid adapter additionally supports arbitrary `on:<eventType>` listeners, which its own TypeScript types do not declare. React supports no equivalent.
+:::
 
+## Handling input in each adapter
+
+<Tabs param="framework">
+  <Tab title="React">
 ```tsx
 import { useState } from "react"
 import { render } from "@ratatuix/react"
@@ -108,8 +115,29 @@ function Button() {
 
 render(<Button />, { title: "events" })
 ```
+  </Tab>
+  <Tab title="Solid">
+```tsx
+/** @jsxImportSource @ratatuix/solid */
+import { createSignal } from "solid-js"
+import { render, useKeyboard } from "@ratatuix/solid"
 
-Because keyboard events bubble from the focused element to the root, a handler on your root element sees every key no descendant consumed. That is the idiomatic way to bind global keys — see [React adapter](/adapters/react).
+function Button() {
+  const [hits, setHits] = createSignal(0)
+
+  useKeyboard((event) => {
+    if (event.key === "enter") setHits((n) => n + 1)
+  })
+
+  return <text onClick={() => setHits((n) => n + 1)}>Hits: {hits()}</text>
+}
+
+render(() => <Button />, { title: "events" })
+```
+  </Tab>
+</Tabs>
+
+Note the asymmetry: Solid has a global `useKeyboard`, while React must put `onKeyDown` on a focused element. See [Adapters](/adapters).
 
 ## See also
 

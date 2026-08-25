@@ -1,0 +1,132 @@
+---
+title: Solid quickstart
+description: Install the Solid adapter, wire up the required Babel transform, and put an interactive counter on screen.
+---
+
+The Solid adapter needs a compile step. Solid's reactivity is compiled, not interpreted, so JSX must be transformed to target the universal renderer before it runs.
+
+<Steps>
+  <Step title="Install">
+
+```bash
+bun add @ratatuix/solid solid-js
+```
+
+  </Step>
+  <Step title="Enable the transform">
+
+The bundled Bun preload is the shortest path. Add it to `bunfig.toml` in the directory you run from:
+
+```toml title="bunfig.toml"
+preload = ["@ratatuix/solid/preload"]
+```
+
+That configures `babel-preset-solid` with `generate: "universal"` and `moduleName: "@ratatuix/solid"`.
+
+:::note[Other paths]
+Bun bundling uses the build plugin `@ratatuix/solid/bun-plugin`. Vite users configure `vite-plugin-solid` with the same `generate` and `moduleName` values. See [Solid adapter](/adapters/solid).
+:::
+
+  </Step>
+  <Step title="Write the app">
+
+Every file needs the `jsxImportSource` pragma on its first line.
+
+```tsx title="counter.tsx"
+/** @jsxImportSource @ratatuix/solid */
+import { createSignal } from "solid-js"
+import { render, shutdown, useKeyboard } from "@ratatuix/solid"
+
+function Counter() {
+  const [count, setCount] = createSignal(0)
+
+  useKeyboard((event) => {
+    if (event.key === "q") {
+      shutdown()
+      process.exit(0)
+    }
+    if (event.key === "enter") setCount((current) => current + 1)
+  })
+
+  return (
+    <div
+      style={{
+        flexDirection: "column",
+        alignItems: "center",
+        justifyContent: "center",
+        gap: 1,
+        padding: 1,
+        borderStyle: "rounded",
+        borderColor: "magenta",
+        title: " ratatuix + Solid ",
+      }}
+    >
+      <text
+        tabIndex={0}
+        style={{ bold: true, color: "lightMagenta" }}
+        onClick={() => setCount((current) => current + 1)}
+      >
+        Count: {count()}
+      </text>
+      <text style={{ color: "darkGray" }}>Click, or press Enter · q quits</text>
+    </div>
+  )
+}
+
+render(() => <Counter />, { title: "ratatuix + Solid" })
+```
+
+  </Step>
+  <Step title="Run it">
+
+```bash
+bun counter.tsx
+```
+
+  </Step>
+</Steps>
+
+## Two differences from React
+
+:::warning[`render` takes a thunk]
+Solid's `render` accepts a function returning JSX, not an element:
+
+```tsx
+render(() => <Counter />, { title: "app" })  // correct
+```
+
+Passing `<Counter />` directly would evaluate the component outside a reactive root.
+:::
+
+The returned `Root` also differs. Solid's is:
+
+```ts
+interface Root {
+  readonly renderer: NativeRenderer
+  readonly solid: SolidRoot
+  flush(): void
+  dispose(): void
+}
+```
+
+React's is `{ render, unmount }`. The two share a name but are not interchangeable.
+
+## Global keyboard and paste
+
+`useKeyboard(handler, options?)` and `usePaste(handler)` register on the **root container**, so they fire without any element being focused. `useKeyboard` defaults to `keyDown`; pass `{ event: "keyUp" }` to switch.
+
+Both auto-clean via `onCleanup`, and both throw when used outside a root:
+
+```text
+Ratatuix Solid hook used outside render()
+```
+
+React has no equivalent — see [Adapters](/adapters).
+
+## The implicit root container
+
+Solid auto-creates a root container styled `{ width: "100%", height: "100%", flexDirection: "column" }`. You do not need a full-viewport wrapper of your own; your component mounts inside that column.
+
+## See also
+
+[Solid adapter](/adapters/solid) · [Events](/core-concepts/events) · [Layout](/core-concepts/layout) · [Solid test harness](/testing/solid)

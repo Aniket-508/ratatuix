@@ -58,11 +58,12 @@ Worth knowing before you invent a tag:
 
 | Layer | Unknown element type |
 | --- | --- |
-| TypeScript | rejected |
+| TypeScript | rejected in both adapters |
+| Solid runtime | **throws** `unknown Ratatuix Solid element <tag>` |
 | React runtime | passes through unchecked |
 | Rust | accepts any string, treats it as a box |
 
-So TypeScript is the only guard — nothing rejects an unknown tag at runtime.
+So TypeScript is React's only guard.
 
 ## See also
 
