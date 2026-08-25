@@ -1,0 +1,248 @@
+---
+title: Architecture
+description: A React adapter over a Rust terminal host, following gpuix's split between a framework adapter and a native retained element tree.
+---
+
+ratatuix puts a React adapter over a Rust terminal host. It follows [gpuix](https://github.com/remorses/gpuix)'s split between a JavaScript framework adapter and a native retained element tree, while replacing GPU-window behaviour with ratatui and crossterm.
+
+## Package boundary
+
+```text
+packages/react ── react-reconciler ──► @ratatuix/native/runtime
+                                                │
+                                                ▼ napi
+                                       RatatuixRenderer
+                                                │
+                                                ├── RetainedTree
+                                                ├── Taffy layout
+                                                ├── ratatui Buffer
+                                                └── crossterm input
+```
+
+The framework package owns its component lifecycle and event closures. `@ratatuix/native/runtime` owns the batching contract, event-registry implementation, style types, and process cleanup — all of it framework-neutral, so the native core never depends on React. Rust never stores a React fiber or a JavaScript closure. It receives numeric element IDs, strings, style data, listener flags, and ordered child mutations.
+
+## Mutation protocol
+
+The native renderer exposes DOM-shaped operations:
+
+```ts
+interface NativeRenderer {
+  createElement(id: number, elementType: string): void
+  destroyElement(id: number): number[]
+  appendChild(parentId: number, childId: number): void
+  removeChild(parentId: number, childId: number): void
+  insertBefore(parentId: number, childId: number, beforeId: number): void
+  setStyle(id: number, style: string | object): void
+  setText(id: number, content: string): void
+  setEventListener(id: number, eventType: string, hasHandler: boolean): void
+  setRoot(id: number): void
+  setCustomProp(id: number, key: string, value: unknown): void
+  commitMutations(): void
+  applyBatch?(json: string): number[]
+}
+```
+
+JavaScript allocates monotonically increasing numeric IDs. Rust converts them to `u64` after rejecting negative, fractional, non-finite, and JavaScript-unsafe values.
+
+### One crossing per commit
+
+The adapter calls several host methods during one commit. `wrapWithBatching()` records each operation as a tuple:
+
+```json
+[
+  ["createElement", 1, "div"],
+  ["createElement", 2, "text"],
+  ["setText", 2, "hello"],
+  ["appendChild", 1, 2],
+  ["setRoot", 1]
+]
+```
+
+React flushes from `resetAfterCommit()`. The batching proxy serializes the tuple array once and invokes `applyBatch()` once.
+
+:::note
+This is not a serialized UI tree. The payload stays a list of fine-grained mutations produced by the framework's own diff.
+:::
+
+Rust parses and validates every tuple before changing the tree. If one operation is malformed the whole batch fails and retained state stays unchanged. A successful batch acquires the tree lock once and returns the IDs it destroyed recursively, so JavaScript can drop their event closures.
+
+## React host instances
+
+A JavaScript host instance is intentionally thin:
+
+```ts
+interface Instance {
+  id: number
+  type: "div" | "text"
+  props: Props
+}
+```
+
+The Rust `RetainedTree` owns content, style, children, parents, custom props, event flags, focus metadata, test IDs, and scroll offsets.
+
+Raw framework strings always become native `text` nodes. A text change therefore sends `setText(id, value)` instead of replacing or serializing a parent subtree.
+
+The important host callbacks are:
+
+| React callback | Native mutation |
+| --- | --- |
+| `createInstance` | `createElement`, style, listener flags, universal props |
+| `createTextInstance` | `createElement("text")`, `setText` |
+| `appendInitialChild` / `appendChild` | `appendChild` |
+| `insertBefore` | `insertBefore` |
+| `commitUpdate` | full `setStyle`, changed listeners and props |
+| `commitTextUpdate` | `setText` |
+| `appendChildToContainer` | `setRoot` |
+| `detachDeletedInstance` | recursive `destroyElement` |
+| `resetAfterCommit` | flush the mutation batch |
+
+The host re-sends a complete per-element style object during `commitUpdate`. Rust compares it against the retained style before advancing the revision. That avoids JavaScript style-diff edge cases without producing redundant terminal frames — see [the redraw model](/core-concepts/redraw).
+
+## Retained tree
+
+Each `RetainedElement` stores:
+
+- numeric ID and element type;
+- optional style and text content;
+- ordered child IDs and parent ID;
+- event-type flags;
+- `autoFocus`, `tabIndex`, and `testId`;
+- custom property JSON;
+- persistent x/y scroll offset.
+
+Structural mutation semantics match a DOM:
+
+- appending or inserting an existing child first detaches it from its old parent;
+- `insertBefore` appends when its anchor is absent;
+- destroying a node recursively destroys descendants and returns every ID;
+- destroying a child removes the parent's reference;
+- a node cannot parent itself.
+
+The tree owns a monotonic retained revision. Visual and structural changes advance it. Identical text and style writes, and all listener-flag changes, do not.
+
+## Layout
+
+ratatuix uses [Taffy](https://github.com/DioxusLabs/taffy), the same layout engine GPUI uses internally.
+
+A style number means terminal cells rather than pixels. Percentages stay relative strings such as `"50%"`. Before a draw, the retained tree is converted into a Taffy tree and computed against the current terminal width and height. [Layout](/core-concepts/layout) covers the supported properties.
+
+Text leaves use one shared grapheme-aware algorithm for measurement and paint:
+
+- `unicode-segmentation` prevents splitting combining sequences and ZWJ emoji;
+- `unicode-width` measures terminal cells rather than Unicode scalar count;
+- normal whitespace wraps at word boundaries;
+- words wider than the box hard-wrap at grapheme boundaries;
+- `nowrap` and `pre` preserve their respective line behaviour.
+
+Using the same wrapping function on both paths prevents measured boxes and painted lines from disagreeing. See [Text](/core-concepts/text).
+
+## Painting and ratatui diffing
+
+Painting walks retained nodes in document order:
+
+<Steps>
+  <Step title="Resolve inheritance">Inherited text color and terminal modifiers.</Step>
+  <Step title="Fill background">The visible background for this element.</Step>
+  <Step title="Draw the block">A ratatui `Block` for borders and titles.</Step>
+  <Step title="Paint text">Text into its clipped cell window.</Step>
+  <Step title="Recurse">Children, with accumulated scroll offsets and clips.</Step>
+</Steps>
+
+The painter records screen-space bounds, clips, paint order, painted text, and content spans. Those records drive hit testing, locators, inspection, and scroll limits.
+
+A complete frame is defined whenever a draw occurs. ratatui compares that buffer with its previous buffer and emits only changed terminal cells.
+
+## Dirty-driven redraw
+
+There is no JavaScript frame timer and no native render spin loop.
+
+```mermaid
+flowchart LR
+  A[React commit] --> D[coalesced Draw command]
+  C[native scroll] --> D
+  E[TTY resize] --> D
+  D --> F{retained revision changed?}
+  F -- no --> G[return without drawing]
+  F -- yes --> H[draw + ratatui cell diff]
+```
+
+`draw_queued` allows only one outstanding ordinary draw command. If several React commits arrive while the terminal thread is busy, the eventual draw sees the newest tree.
+
+A draw is forced only for initialization or a resize. Otherwise the last painted revision must differ from the retained revision.
+
+The terminal still redraws the complete logical frame, because ratatui requires it for correct previous-buffer diffing. It does not repaint the complete physical screen. [The redraw model](/core-concepts/redraw) has the full mutation-by-mutation table.
+
+## Threads
+
+Production uses three execution contexts:
+
+| Context | Responsibility |
+| --- | --- |
+| Node/Bun thread | React reactivity, mutation batching, JS event closures |
+| terminal thread | terminal lifecycle, retained rendering, input dispatch decisions |
+| input thread | `crossterm::event::poll/read`, forwarding input to the terminal thread |
+
+The terminal thread blocks on a channel. The input thread polls with a bounded timeout so shutdown can join it and restore raw mode reliably.
+
+`RatatuixRenderer.shutdown()` sends `Shutdown`, joins the terminal-owning thread, disables raw mode, disables mouse and paste capture, shows the cursor, and leaves the alternate screen. Process exit, `SIGINT`, `SIGTERM`, an explicit `shutdown()`, and renderer drop all route through restoration.
+
+## Event pipeline
+
+```mermaid
+flowchart TD
+  A[crossterm input] --> B[last PaintSnapshot hit test]
+  B -->|target id| C[listener flags from target to root]
+  C -->|EventPayload per listening ancestor| D[ThreadsafeFunction, non-blocking]
+  D --> E[Node event loop]
+  E --> F[Map elementId to Map eventType to closure]
+  F --> G[React handler]
+  G --> H[reactive update]
+  H --> I[mutation commit]
+```
+
+Rust stores only whether an element listens for an event. Closures never cross the FFI boundary. Payloads bubble in target-to-root order.
+
+Mouse coordinates are terminal columns and rows. Wheel deltas are rows and columns. Resize events use element ID `0` and feed React's `useTerminalSize()` through a global native-event subscription. [Events](/core-concepts/events) documents the handler set.
+
+## Focus
+
+Focus is a retained numeric element ID.
+
+- `tabIndex={0}` joins document-order traversal.
+- Positive values sort before zero values.
+- `tabIndex={-1}` is click- and programmatically focusable, and skipped by Tab.
+- Key and focus listeners also make an element focusable.
+- `autoFocus` picks the first eligible mounted element after paint.
+
+Clicking a focusable descendant changes focus before its click event. Blur and focus payloads are emitted when matching listeners exist. See [Focus and scrolling](/core-concepts/focus).
+
+## Scrolling
+
+`overflow`, `overflowX`, or `overflowY` set to `"scroll"` creates a retained scroll container.
+
+The painter clips descendants to the container's inner bounds and subtracts retained offsets while descending. It also records the unscrolled child span. Wheel and imperative `scrollTo()` updates clamp against that span, so the viewport cannot scroll permanently into blank space.
+
+A scroll changes the retained revision and triggers one draw. An `onScroll` payload is emitted after the native offset changes.
+
+## Testing architecture
+
+`TestRatatuixRenderer` replaces the crossterm backend with ratatui's `TestBackend`. It reuses the retained tree, batch parser, Taffy layout, painter, bounds, hit testing, focus, and event payload types.
+
+It does not use a PTY and does not parse ANSI output. Tests inspect the same cells ratatui would diff against a real terminal. See [Testing](/testing).
+
+## Differences from gpuix
+
+| gpuix | ratatuix |
+| --- | --- |
+| GPUI window and OS frame pump | blocking terminal command loop |
+| GPU pixels | terminal cells |
+| GPUI/Taffy layout | direct Taffy layout |
+| GPU colors/compositing | terminal palette, indexed, or truecolor cells |
+| border radius, opacity, shadows | line-drawing borders and text modifiers |
+| GPUI scroll handles | retained, clamped cell offsets |
+| GPU-backed screenshot tests | exact `TestBackend` cell assertions |
+| paced JS event-loop tick on macOS | no tick and no frame timer |
+
+## See also
+
+[The redraw model](/core-concepts/redraw) · [Native runtime](/reference/native-runtime) · [React adapter](/adapters/react) · [Testing](/testing)

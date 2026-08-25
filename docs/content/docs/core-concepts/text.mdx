@@ -1,0 +1,95 @@
+---
+title: Text
+description: Grapheme-correct wrapping measured in terminal cells, where CJK and emoji occupy two columns and measurement shares one algorithm with paint.
+---
+
+Text lives in `text` elements. Raw JSX strings become real retained `text` nodes — text is never inlined into a parent element.
+
+## Width is display width, not character count
+
+Terminal cells are the unit, and many characters occupy two of them.
+
+```ts
+display_width("日本語") === 6 // three characters, six cells
+```
+
+CJK ideographs and most emoji are double-width. Getting this wrong is what makes naive TUIs misalign their columns, so ratatuix measures with `unicode-width` throughout.
+
+## Segmentation is by grapheme cluster
+
+Combining accents and ZWJ or flag sequences are never split. A `🇯🇵` regional-indicator flag stays whole even when the available width is a single cell — it is emitted or omitted, never halved.
+
+## Wrapping modes
+
+`whiteSpace` inherits and accepts three values.
+
+### normal
+
+The default. Greedy word wrap at word boundaries. A word wider than the box hard-breaks at grapheme boundaries:
+
+```ts
+// width 3
+"abcdefgh" → ["abc", "def", "gh"]
+```
+
+The space at a break is dropped, never leaked onto the start of the next line.
+
+### nowrap
+
+One line per logical line, never wrapped on width. It does **not** ellipsize by itself — it is clipped by the parent's `overflow`.
+
+### pre
+
+:::note[`pre` currently behaves exactly like `nowrap`]
+Both honour `\n` and never wrap on width. There is no observable difference between them in the current implementation. The distinction exists in the style vocabulary but not yet in behaviour, so do not rely on `pre` preserving anything `nowrap` would not.
+:::
+
+## Newlines and edge cases
+
+- `\n` always starts a new line, in **every** `whiteSpace` mode.
+- A width of `0` yields one empty line per input line, rather than looping forever.
+- Empty input yields one empty line.
+
+## Trailing whitespace is preserved
+
+Whitespace authored at the end of a logical line survives. This is deliberate: adapters split interpolated content into sibling text nodes, so
+
+```tsx
+<text>Count: {count}</text>
+```
+
+produces a `"Count: "` node and a `count` node. Trimming would concatenate them into `Count:5`.
+
+## Alignment
+
+`textAlign` inherits and accepts `left` (default), `center`, and `right`. It applies **per wrapped line**, inside the content box — so a centred paragraph centres each line individually.
+
+## Truncation
+
+Only `lineClamp` produces an ellipsis. It truncates to N lines and ellipsizes the last kept line, keeping the ellipsis inside the width budget:
+
+| Available width | `"abcdef"` becomes |
+| --- | --- |
+| 10 | `abcdef` |
+| 4 | `abc…` |
+| 1 | `…` |
+| 0 | *(empty)* |
+
+:::warning[`lineClamp` does not shrink the layout box]
+Clamping runs at paint time, after Taffy has already measured the full wrapped height. A clamped node still reserves the unclamped box unless you also constrain `height`. Set both when you want the layout to actually shrink.
+:::
+
+## Measurement
+
+- **max-content** is the widest logical line.
+- **min-content** is the longest unbreakable run for `normal`, and equal to max-content for `nowrap` and `pre`.
+
+Measurement and paint deliberately call the same wrapping function, so a measured box and its painted lines can never disagree. That shared path is why a text node's reserved height always matches what is drawn into it.
+
+## Horizontal scrolling and wide glyphs
+
+When a double-width glyph straddles the left clip edge during horizontal scroll, it is padded with one blank cell so every following column stays aligned. A half-drawn wide glyph would otherwise shift the rest of the line by one cell.
+
+## See also
+
+[The text element](/elements/text) · [Layout](/core-concepts/layout) · [Style props](/reference/style-props)

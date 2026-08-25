@@ -1,0 +1,234 @@
+---
+title: Testing
+description: Three layers of tests, from Rust unit tests through headless TestBackend assertions to real PTY smoke tests.
+---
+
+ratatuix tests behaviour at three layers:
+
+<Steps>
+  <Step title="Rust unit tests">Retained mutations, layout, Unicode wrapping, paint, colors, scrolling, and native event state.</Step>
+  <Step title="React tests">Vitest against the native `TestRatatuixRenderer` and ratatui's `TestBackend`.</Step>
+  <Step title="PTY smoke tests">Real alternate-screen lifecycle and crossterm input, which nothing headless can prove.</Step>
+</Steps>
+
+<CardGroup cols={2}>
+  <Card title="React test harness" href="/testing/react" icon="atom">
+    `createTestRoot`, locators, and synchronous input simulation.
+  </Card>
+  <Card title="The redraw model" href="/core-concepts/redraw" icon="activity">
+    The invariant the harness lets you assert directly.
+  </Card>
+</CardGroup>
+
+## Run tests
+
+```bash
+bun run test
+```
+
+That runs native Cargo tests and React Vitest tests.
+
+The complete local gate adds formatting, Clippy, package builds, example type checking, and documentation checks:
+
+```bash
+bun run check
+```
+
+Individual commands:
+
+```bash
+bun run test:native
+bun run test:react
+bun run lint
+bun run typecheck
+```
+
+React tests need a native binding for the current platform. Build it first after a Rust change:
+
+```bash
+bun run build:native:debug
+bun run test:react
+```
+
+## There is no shadow tree
+
+Queries parse the native retained-tree JSON directly. Both harnesses expose the same shape:
+
+```ts
+interface TestElement {
+  id: number
+  type: string
+  testId?: string
+  text?: string
+  bounds?: { x: number; y: number; width: number; height: number }
+  children?: TestElement[]
+}
+```
+
+Bounds are in terminal cells.
+
+## Cell assertions are the strongest assertion
+
+`getScreenLines()` returns fixed-width terminal rows, including trailing spaces:
+
+```tsx
+expect(app.renderer.getScreenLines()).toEqual([
+  "╭Test────────────────────────╮",
+  "│hello                       │",
+  "│                            │",
+  "│                            │",
+  "│                            │",
+  "╰────────────────────────────╯",
+])
+```
+
+`getScreenText()` joins those rows with newlines. Prefer cell assertions for visible behaviour — they cover layout, clipping, border glyphs, text wrapping, paint order, and Unicode cell widths all at once.
+
+## Retained versus painted text
+
+:::tip[This distinction matters for clipping tests]
+`getAllText()` returns depth-first `text` node content straight from the retained tree, **regardless of visibility**. `getPaintedText()` returns only the substrings that actually reached the ratatui buffer after clipping.
+
+Use `getPaintedText()` for anything involving `overflow`, scrolling, or `lineClamp` — it is the only one that can tell you content was clipped away.
+:::
+
+```tsx
+app.renderer.getAllText()      // raw retained text nodes, document order
+app.renderer.getPaintedText()  // strings visible in the last paint
+```
+
+## The no-idle-redraw contract
+
+The headless renderer makes the terminal-specific invariant directly assertable, because `flush()` returns whether it drew:
+
+```tsx
+const before = app.renderer.getDrawCount()
+expect(app.renderer.flush()).toBe(false)
+expect(app.renderer.flush()).toBe(false)
+expect(app.renderer.getDrawCount()).toBe(before)
+```
+
+No retained revision change means no ratatui frame. One flushed React commit should cause exactly one additional draw:
+
+```tsx
+const before = app.renderer.getDrawCount()
+app.renderer.getByTestId("increment").click()
+expect(app.renderer.getDrawCount()).toBe(before + 1)
+```
+
+See [the redraw model](/core-concepts/redraw).
+
+## Locators
+
+Locators require **exactly one** match, and throw with the match count otherwise:
+
+```tsx
+const save = app.renderer.getByTestId("save")
+const label = app.renderer.getByText("Save")
+const text = app.renderer.getByType("text")
+
+expect(save.element().type).toBe("text")
+```
+
+| Method | Behaviour |
+| --- | --- |
+| `element()` | The matched `TestElement`; throws if not exactly one |
+| `click()` | Clicks the centre of the last painted bounds; throws if never painted |
+| `press(key)` | Focuses the element, then sends the key |
+
+## Native input simulation
+
+`click()` goes through real native hit testing — the same path as production once crossterm has supplied coordinates:
+
+```text
+coordinates → PaintSnapshot hit test → retained listener flags
+            → EventPayload → JS registry → framework update → native mutations
+```
+
+Lower-level methods are available too:
+
+```tsx
+app.renderer.simulateClick(10, 3)
+app.renderer.focusElement(elementId)
+app.renderer.simulateKey("q")
+```
+
+Events drain synchronously, so assertions can follow an input call without sleeps or polling.
+
+## Focus and bubbling
+
+Payloads bubble from the native target toward listening ancestors. Test the order when behaviour depends on it:
+
+```tsx
+const seen: string[] = []
+app.render(
+  <div onKeyDown={() => seen.push("parent")}>
+    <text testId="child" tabIndex={0} autoFocus onKeyDown={() => seen.push("child")}>
+      child
+    </text>
+  </div>,
+)
+
+app.renderer.simulateKey("q")
+expect(seen).toEqual(["child", "parent"])
+```
+
+## Scrolling
+
+Use `scrollTo()` and inspect the clamped native offset:
+
+```tsx
+app.renderer.scrollTo(scrollerId, 0, 999)
+app.renderer.flush()
+expect(app.renderer.getScrollOffset(scrollerId)).toEqual([0, maxScroll])
+```
+
+Then assert the resulting cell rows to cover clipping and paint offsets.
+
+## Resizing
+
+```tsx
+app.renderer.resize(100, 30)
+expect(app.renderer.getWindowSize()).toEqual({ width: 100, height: 30 })
+```
+
+Resize forces a frame even when retained content is unchanged, because the layout constraint changed.
+
+## Native unit tests
+
+Rust tests live alongside their modules in `packages/native/src`:
+
+| Module | Covers |
+| --- | --- |
+| `batch.rs` | atomic parsing and JavaScript-safe IDs |
+| `retained_tree.rs` | DOM-like mutation invariants and revisions |
+| `layout.rs` | Taffy cell layout and text measurement |
+| `text.rs` | graphemes, widths, wrapping, clipping, ellipsis |
+| `paint.rs` | terminal glyphs, hit order, pointer pass-through |
+| `test_renderer.rs` | actual `TestBackend` cells, redraw suppression, input, scroll clamping |
+| `color.rs`, `style.rs` | terminal/CSS parsing and style semantics |
+
+New tests should defend observable contracts or mutation invariants, not source structure.
+
+## Real PTY smoke test
+
+`TestBackend` cannot prove raw-mode restoration or crossterm's actual input path. Before a release, run the real example:
+
+```bash
+bun run example:counter
+```
+
+Verify that:
+
+1. the alternate-screen counter appears;
+2. Tab changes focus;
+3. Enter increments the counter;
+4. mouse click and hover work where mouse capture is supported;
+5. `q`, Escape, and Ctrl+C exit;
+6. the normal shell screen, cursor, and line discipline return.
+
+CI additionally loads the built native addon under Node on macOS arm64, Linux x64, and Windows x64.
+
+## See also
+
+[React test harness](/testing/react) · [The redraw model](/core-concepts/redraw) · [Contributing](/contributing)

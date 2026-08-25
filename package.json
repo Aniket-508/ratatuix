@@ -22,7 +22,7 @@
     "build:native:debug": "turbo run build:debug --filter=@ratatuix/native",
     "build:react": "turbo run build --filter=@ratatuix/react",
     "build:docs": "turbo run build --filter=docs",
-    "check": "turbo run lint typecheck test build",
+    "check": "turbo run lint typecheck test build doctor validate",
     "dev": "turbo run dev",
     "dev:docs": "turbo run dev --filter=docs",
     "doctor:docs": "turbo run doctor --filter=docs",

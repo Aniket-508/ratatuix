@@ -1,0 +1,114 @@
+---
+title: Render API
+description: render, createRoot, terminal options, shutdown, and the native terminal lifecycle.
+---
+
+## Terminal options
+
+```ts
+interface TerminalOptions {
+  title?: string
+  mouseCapture?: boolean
+  bracketedPaste?: boolean
+}
+```
+
+<TypeTable
+  type={{
+    title: {
+      type: "string",
+      default: '"ratatuix"',
+      description: "The terminal window title set on init.",
+    },
+    mouseCapture: {
+      type: "boolean",
+      default: "true",
+      description: "Enable mouse reporting. Disable to let the terminal handle selection itself.",
+    },
+    bracketedPaste: {
+      type: "boolean",
+      default: "true",
+      description: "Enable bracketed paste, which is what makes onPaste fire.",
+    },
+  }}
+/>
+
+## Render options
+
+```ts
+interface RenderOptions extends TerminalOptions {
+  onEvent?: (event: EventPayload) => void
+  renderer?: NativeRenderer
+}
+```
+
+<TypeTable
+  type={{
+    onEvent: {
+      type: "(event: EventPayload) => void",
+      description: "Observe every native event before it reaches element handlers.",
+    },
+    renderer: {
+      type: "NativeRenderer",
+      description:
+        "Inject a renderer instead of creating one. Pass a TestRatatuixRenderer for headless rendering, or a custom host.",
+    },
+  }}
+/>
+
+## Rendering
+
+```ts
+render(node: ReactNode, options?: RenderOptions): Root
+createRoot(nativeRenderer: NativeRenderer): Root
+createRenderer(onEvent?: (event: EventPayload) => void): RatatuixRenderer
+shutdown(): void
+resetRender(): void
+
+interface Root {
+  render(node: ReactNode): void
+  unmount(): void
+}
+```
+
+`render` creates and initialises the native renderer on its first call, installs process cleanup, and returns a `Root`. `createRoot` is the lower-level form for when you already hold a renderer — pass a `TestRatatuixRenderer` to render headlessly.
+
+## Hot-reload slots
+
+`render` stores the renderer on a `globalThis` slot keyed `__ratatuixRenderHost`, so a hot reload remounts onto the same TTY instead of opening a second terminal.
+
+Only the first `render` call creates the native renderer, initialises the terminal, and installs process cleanup.
+
+## Shutdown
+
+`shutdown()` unmounts the tree, calls `renderer.shutdown?.()`, removes the process hooks, and deletes the `globalThis` slot.
+
+`resetRender()` is the **test-only** variant. It skips `renderer.shutdown()`, for when an injected renderer does not own terminal state.
+
+## Native lifecycle
+
+`init()` throws when stdin or stdout is not a TTY:
+
+```text
+ratatuix needs a TTY for production rendering; use TestRatatuixRenderer in tests
+```
+
+On success it spawns two threads — a `ratatuix-terminal` draw thread and a `ratatuix-input` poller running on a 50 ms interval — and waits up to five seconds for readiness.
+
+Setup enters raw mode and the alternate screen, sets the title, and conditionally enables mouse capture and bracketed paste. Teardown reverses all of it, and also runs from Rust's `Drop`, so the shell is restored even on a panic.
+
+### Process cleanup
+
+```ts
+installProcessCleanup(renderer): () => void
+```
+
+Registers handlers for `exit`, `SIGINT` (exiting 130), and `SIGTERM` (exiting 143), and returns a remover. The adapter installs it on first render.
+
+### Compatibility no-ops
+
+`requiresTick()` returns `false` and `tick()` does nothing. They exist only for gpuix API compatibility — ratatuix has no frame loop. See [the redraw model](/core-concepts/redraw).
+
+## See also
+
+[Native runtime](/reference/native-runtime) · [Runtime support](/getting-started/runtime-support) · [Testing](/testing)

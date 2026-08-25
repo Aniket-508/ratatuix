@@ -1,0 +1,299 @@
+---
+title: Style props
+description: All 55 style properties, with accepted values, units, defaults, and which ones inherit.
+---
+
+Every element takes one `style` object with camelCase keys. There are **55** properties. Unknown keys are silently ignored, never fatal.
+
+:::tip[A bare number is always a terminal cell]
+One column wide, one row tall. There is no pixel unit anywhere in the API.
+:::
+
+## Dimension values
+
+Sizing properties decode in this order:
+
+| Input | Result |
+| --- | --- |
+| a JSON number | cells |
+| `"auto"` (trimmed, case-insensitive) | auto |
+| `"NN%"` | percent |
+| a bare numeric string, `"12"` | cells |
+| anything else | **`auto`, silently** |
+
+That last row matters: a malformed dimension lays out as `auto` rather than raising.
+
+## Display
+
+<TypeTable
+  type={{
+    display: {
+      type: '"flex" | "block" | "grid" | "none"',
+      default: '"flex"',
+      description: "Layout algorithm for this element's children.",
+    },
+    visibility: {
+      type: '"visible" | "hidden"',
+      default: '"visible"',
+      description: "Hidden elements keep their layout box but are not painted.",
+    },
+  }}
+/>
+
+:::danger[Grid is not usable]
+`display: "grid"` is accepted and mapped to Taffy's grid algorithm, but there are **no grid properties** in the schema — no `gridTemplateColumns`, `gridTemplateRows`, `gridColumn`, `gridRow`, or `gridAutoFlow`. Every child auto-places into an implicit single track. See [Layout](/core-concepts/layout).
+:::
+
+## Flex
+
+<TypeTable
+  type={{
+    flexDirection: {
+      type: '"row" | "column" | "rowReverse" | "columnReverse"',
+      default: '"row"',
+      description: "Main axis direction.",
+    },
+    flexWrap: {
+      type: '"nowrap" | "wrap" | "wrapReverse"',
+      default: '"nowrap"',
+      description: "Whether children wrap onto new lines.",
+    },
+    flexGrow: { type: "number", default: "0", description: "Share of free space to absorb." },
+    flexShrink: { type: "number", default: "1", description: "Share of overflow to give up." },
+    flexBasis: {
+      type: "number | string",
+      default: '"auto"',
+      description: "Initial main-axis size. Cells, a percent string, or auto.",
+    },
+    alignItems: {
+      type: '"start" | "end" | "flexStart" | "flexEnd" | "center" | "baseline" | "stretch"',
+      description: "Cross-axis alignment of children. Unset falls back to the Taffy default.",
+    },
+    alignSelf: {
+      type: '"start" | "end" | "flexStart" | "flexEnd" | "center" | "baseline" | "stretch"',
+      description: "Overrides the parent's alignItems for this element.",
+    },
+    alignContent: {
+      type: '"start" | "end" | "flexStart" | "flexEnd" | "center" | "stretch" | "spaceBetween" | "spaceAround" | "spaceEvenly"',
+      description: "Cross-axis distribution of wrapped lines. Does NOT accept baseline.",
+    },
+    justifyContent: {
+      type: '"start" | "end" | "flexStart" | "flexEnd" | "center" | "stretch" | "spaceBetween" | "spaceAround" | "spaceEvenly"',
+      description: "Main-axis distribution. Does NOT accept baseline.",
+    },
+  }}
+/>
+
+An unrecognised alignment string is not an error — it falls back to the Taffy default.
+
+## Gap
+
+<TypeTable
+  type={{
+    gap: { type: "number", default: "0", description: "Cells between children on both axes." },
+    rowGap: { type: "number", description: "Vertical gap. Falls back to gap." },
+    columnGap: { type: "number", description: "Horizontal gap. Falls back to gap." },
+  }}
+/>
+
+Gaps are **cells only** — percentages are not accepted — and are clamped to `>= 0`.
+
+## Sizing
+
+<TypeTable
+  type={{
+    width: { type: "number | string", default: '"auto"', description: "Cells, a percent string, or auto." },
+    height: { type: "number | string", default: '"auto"', description: "Cells, a percent string, or auto." },
+    minWidth: { type: "number | string", default: '"auto"', description: "Lower bound on width." },
+    minHeight: { type: "number | string", default: '"auto"', description: "Lower bound on height." },
+    maxWidth: { type: "number | string", default: '"auto"', description: "Upper bound on width." },
+    maxHeight: { type: "number | string", default: '"auto"', description: "Upper bound on height." },
+  }}
+/>
+
+Negative cell values clamp to `0`. The root element's `width` and `height` are always overridden to the terminal viewport.
+
+## Padding
+
+<TypeTable
+  type={{
+    padding: { type: "number", default: "0", description: "Cells on all four sides." },
+    paddingTop: { type: "number", description: "Overrides padding for the top edge." },
+    paddingRight: { type: "number", description: "Overrides padding for the right edge." },
+    paddingBottom: { type: "number", description: "Overrides padding for the bottom edge." },
+    paddingLeft: { type: "number", description: "Overrides padding for the left edge." },
+  }}
+/>
+
+Cells only, no percentages, clamped to `>= 0`. Longhand wins over the shorthand.
+
+## Margin
+
+<TypeTable
+  type={{
+    margin: { type: "number", default: "0", description: "Cells on all four sides." },
+    marginTop: { type: "number", description: "Overrides margin for the top edge." },
+    marginRight: { type: "number", description: "Overrides margin for the right edge." },
+    marginBottom: { type: "number", description: "Overrides margin for the bottom edge." },
+    marginLeft: { type: "number", description: "Overrides margin for the left edge." },
+  }}
+/>
+
+:::note[Margins are not clamped]
+Unlike padding, **negative margins are legal** and pull an element outward. A negative padding silently becomes `0`.
+:::
+
+## Position
+
+<TypeTable
+  type={{
+    position: {
+      type: '"relative" | "absolute"',
+      default: '"relative"',
+      description: "Positioning scheme.",
+    },
+    top: { type: "number | string", default: '"auto"', description: "Cells, percent, or auto. Negatives allowed." },
+    right: { type: "number | string", default: '"auto"', description: "Cells, percent, or auto. Negatives allowed." },
+    bottom: { type: "number | string", default: '"auto"', description: "Cells, percent, or auto. Negatives allowed." },
+    left: { type: "number | string", default: '"auto"', description: "Cells, percent, or auto. Negatives allowed." },
+  }}
+/>
+
+## Overflow
+
+<TypeTable
+  type={{
+    overflow: {
+      type: '"visible" | "hidden" | "scroll" | "clip"',
+      default: '"visible"',
+      description: "Shorthand for both axes.",
+    },
+    overflowX: {
+      type: '"visible" | "hidden" | "scroll" | "clip"',
+      description: "Horizontal axis. Wins over the shorthand.",
+    },
+    overflowY: {
+      type: '"visible" | "hidden" | "scroll" | "clip"',
+      description: "Vertical axis. Wins over the shorthand.",
+    },
+  }}
+/>
+
+A box clips its children when either axis is not `visible`. Only `scroll` makes it a wheel target. See [Focus and scrolling](/core-concepts/focus).
+
+## Color
+
+<TypeTable
+  type={{
+    color: {
+      type: "string",
+      default: "the terminal foreground",
+      description: "Foreground color. Inherits down the tree.",
+    },
+    backgroundColor: {
+      type: "string",
+      default: "transparent",
+      description: "Background fill. Does NOT inherit; it is read per element.",
+    },
+  }}
+/>
+
+See [Colors](/core-concepts/colors) for accepted formats and the precedence rule.
+
+## Border
+
+<TypeTable
+  type={{
+    borderStyle: {
+      type: '"none" | "plain" | "rounded" | "double" | "thick" | "quadrantInside" | "quadrantOutside"',
+      default: '"none"',
+      description: "Line style. A border consumes one cell on each of the four sides.",
+    },
+    borderColor: {
+      type: "string",
+      default: "the inherited foreground",
+      description: "Border line color.",
+    },
+    title: {
+      type: "string",
+      description: "Drawn into the top border line. Setting it implies a plain border.",
+    },
+  }}
+/>
+
+## Text attributes
+
+All boolean, all defaulting to `false`, and **all inherited**.
+
+<TypeTable
+  type={{
+    bold: { type: "boolean", default: "false", description: "Bold text." },
+    dim: { type: "boolean", default: "false", description: "Reduced-intensity text." },
+    italic: { type: "boolean", default: "false", description: "Italic text." },
+    underline: { type: "boolean", default: "false", description: "Underlined text." },
+    reverse: { type: "boolean", default: "false", description: "Swap foreground and background." },
+    strikethrough: {
+      type: "boolean",
+      default: "false",
+      description: "Maps to the terminal CROSSED_OUT modifier.",
+    },
+    blink: {
+      type: "boolean",
+      default: "false",
+      description: "Maps to SLOW_BLINK. Support varies by emulator.",
+    },
+    underlineColor: {
+      type: "string",
+      description: "Underline color. Inherits.",
+    },
+  }}
+/>
+
+## Text layout
+
+<TypeTable
+  type={{
+    textAlign: {
+      type: '"left" | "center" | "right"',
+      default: '"left"',
+      description: "Applied per wrapped line inside the content box. Inherits.",
+    },
+    whiteSpace: {
+      type: '"normal" | "nowrap" | "pre"',
+      default: '"normal"',
+      description: "Wrapping mode. Inherits. pre currently behaves identically to nowrap.",
+    },
+    lineClamp: {
+      type: "number",
+      description:
+        "Truncate to N lines and ellipsize the last one. Paint-time only; does NOT shrink the layout box. Does not inherit.",
+    },
+  }}
+/>
+
+See [Text](/core-concepts/text) for wrapping, Unicode width, and truncation behaviour.
+
+## Hit testing
+
+<TypeTable
+  type={{
+    pointerEvents: {
+      type: '"auto" | "none"',
+      default: '"auto"',
+      description:
+        "none passes clicks through to whatever is painted beneath, and also disables occlusion.",
+    },
+  }}
+/>
+
+## Ignored properties
+
+These have no terminal equivalent. They are accepted in the object and silently dropped, rather than approximated:
+
+`borderWidth` · `borderRadius` · `boxShadow` · `opacity` · `cursor` · `fontWeight` · `fontSize`
+
+That tolerance is deliberate — it lets a style object ported from web code apply its usable half. See [Styling](/core-concepts/styling).
+
+## See also
+
+[Styling](/core-concepts/styling) · [Layout](/core-concepts/layout) · [Colors](/core-concepts/colors) · [Text](/core-concepts/text)

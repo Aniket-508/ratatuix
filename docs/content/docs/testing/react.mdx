@@ -1,0 +1,114 @@
+---
+title: React test harness
+description: createTestRoot mounts a real concurrent React root against a headless renderer that draws through ratatui's TestBackend.
+---
+
+```tsx
+import { createTestRoot } from "@ratatuix/react/testing"
+
+const app = createTestRoot({ width: 30, height: 6 })
+app.render(
+  <div style={{ borderStyle: "rounded", title: "Test" }}>
+    <text testId="message">hello</text>
+  </div>,
+)
+```
+
+`createTestRoot()` mounts a real concurrent React root against `TestRenderer`. The renderer delegates mutations to the native test class, flushes React events synchronously, and draws through ratatui's `TestBackend`. Locators and queries are also re-exported from the main package entry point.
+
+## createTestRoot
+
+```ts
+createTestRoot(options?: { width?: number; height?: number }): TestRoot
+
+interface TestRoot {
+  renderer: TestRenderer
+  render(node: ReactNode): void
+  unmount(): void
+}
+```
+
+`render` wraps the update in `flushSync` and then calls `flush()`, so the paint has already happened by the time it returns.
+
+## TestRenderer
+
+`new TestRenderer(width = 80, height = 24)` implements the full `NativeRenderer` contract, so it can be injected anywhere a real renderer goes.
+
+### Mutations
+
+`createElement` · `destroyElement` · `appendChild` · `removeChild` · `insertBefore` · `setStyle` · `setText` · `setEventListener` · `setRoot` · `setCustomProp` · `commitMutations` · `applyBatch`
+
+You rarely call these directly — React drives them. See [Native runtime](/reference/native-runtime).
+
+### Queries and controls
+
+<TypeTable
+  type={{
+    "flush()": {
+      type: "() => boolean",
+      description: "Draw if the retained revision changed. Returns whether it drew.",
+    },
+    "resize(w, h)": { type: "(width: number, height: number) => void", description: "Resize the backend and force a frame." },
+    "getWindowSize()": { type: "() => TerminalSize", description: "Current backend size in cells." },
+    "getDrawCount()": { type: "() => number", description: "Total native draws so far." },
+    "getScreenLines()": { type: "() => string[]", description: "Fixed-width terminal rows, including trailing spaces." },
+    "getScreenText()": { type: "() => string", description: "Those rows joined with newlines." },
+    "getAllText()": { type: "() => string[]", description: "Retained text nodes in document order, regardless of visibility." },
+    "getPaintedText()": { type: "() => string[]", description: "Only the strings that reached the buffer after clipping." },
+    "getTree()": { type: "() => TestElement | null", description: "The retained tree as JSON." },
+    "getElementBounds(id)": { type: "(id: number) => [number, number, number, number] | null", description: "Last painted bounds in cells." },
+    "getRootId()": { type: "() => number | null", description: "The root element id." },
+    "focusElement(id)": { type: "(id: number) => void", description: "Focus an element directly." },
+    "getFocusedElement()": { type: "() => number | null", description: "The focused element id." },
+    "scrollTo(id, x, y)": { type: "(id: number, x: number, y: number) => void", description: "Set a scroll offset; clamped to content." },
+    "getScrollOffset(id)": { type: "(id: number) => number[] | null", description: "The clamped offset." },
+    "simulateClick(x, y)": { type: "(x: number, y: number) => void", description: "Click at a cell coordinate through real hit testing." },
+    "simulateKey(key)": { type: "(key: string) => void", description: "Send a key to the focused element." },
+    "getByTestId(value)": { type: "(value: string) => TestLocator", description: "Locate by testId." },
+    "getByText(value)": { type: "(value: string) => TestLocator", description: "Locate by text content." },
+    "getByType(value)": { type: "(value: string) => TestLocator", description: "Locate by element type." },
+  }}
+/>
+
+Simulated input is dispatched inside `flushSync`, so assertions are synchronous.
+
+## A complete test
+
+```tsx
+import { expect, test } from "vitest"
+import { createTestRoot } from "@ratatuix/react/testing"
+import { useState } from "react"
+
+function Counter() {
+  const [count, setCount] = useState(0)
+  return (
+    <text testId="count" tabIndex={0} onClick={() => setCount((n) => n + 1)}>
+      Count: {count}
+    </text>
+  )
+}
+
+test("clicking increments and draws exactly once", () => {
+  const app = createTestRoot({ width: 20, height: 3 })
+  app.render(<Counter />)
+
+  expect(app.renderer.getAllText()).toEqual(["Count: ", "0"])
+
+  const before = app.renderer.getDrawCount()
+  app.renderer.getByTestId("count").click()
+
+  expect(app.renderer.getScreenText()).toContain("Count: 1")
+  expect(app.renderer.getDrawCount()).toBe(before + 1)
+
+  // An unchanged tree must not draw again.
+  expect(app.renderer.flush()).toBe(false)
+
+  app.unmount()
+})
+```
+
+Note `getAllText()` returning two nodes — interpolation produces sibling text nodes, which is why the trailing space in `"Count: "` survives. See [Text](/core-concepts/text).
+
+## See also
+
+[Testing](/testing) · [React adapter](/adapters/react) · [The redraw model](/core-concepts/redraw)

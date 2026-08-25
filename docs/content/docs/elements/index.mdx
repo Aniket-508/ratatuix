@@ -1,0 +1,69 @@
+---
+title: Elements
+description: ratatuix has exactly two host elements, div and text, and the difference between them lives entirely in Rust.
+---
+
+There are exactly two host elements.
+
+<CardGroup cols={2}>
+  <Card title="div" href="/elements/div" icon="square">
+    The box: layout container, background, border, title, and scroll host.
+  </Card>
+  <Card title="text" href="/elements/text" icon="type">
+    The only element whose content is measured and painted as text.
+  </Card>
+</CardGroup>
+
+## They share one prop type
+
+:::note[`DivProps` and `TextProps` are currently identical]
+There is no div-only or text-only prop. Both accept the same `style` object, the same three universal props, and the same twelve event handlers. The difference between the elements is entirely in how Rust treats them.
+:::
+
+Rust special-cases only `element_type == "text"`, which is what gates text measurement and text painting. Any other element type behaves exactly like a box.
+
+## Universal props
+
+Only three non-style, non-event props cross the FFI boundary:
+
+<TypeTable
+  type={{
+    style: {
+      type: "StyleDesc",
+      description: "The style object. See /reference/style-props for all 55 properties.",
+    },
+    tabIndex: {
+      type: "number",
+      description:
+        "Joins keyboard focus traversal. Positive values sort first; 0 uses document order; -1 is focusable but skipped by Tab.",
+    },
+    autoFocus: {
+      type: "boolean",
+      default: "false",
+      description:
+        "Focus the first mounted focusable element in document order, applied at draw time only if nothing is focused yet.",
+    },
+    testId: {
+      type: "string",
+      description: "A stable handle for getByTestId() in the test harnesses.",
+    },
+  }}
+/>
+
+Any other unrecognised prop is silently dropped by both adapters. There is no passthrough for arbitrary attributes.
+
+## Validation is inconsistent
+
+Worth knowing before you invent a tag:
+
+| Layer | Unknown element type |
+| --- | --- |
+| TypeScript | rejected |
+| React runtime | passes through unchecked |
+| Rust | accepts any string, treats it as a box |
+
+So TypeScript is the only guard — nothing rejects an unknown tag at runtime.
+
+## See also
+
+[Style props](/reference/style-props) · [Events](/core-concepts/events) · [Layout](/core-concepts/layout)

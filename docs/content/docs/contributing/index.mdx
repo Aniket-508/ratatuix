@@ -1,0 +1,157 @@
+---
+title: Contributing
+description: Prerequisites, the Turborepo task graph, the native and React development loops, and how the documentation site is built.
+---
+
+## Prerequisites
+
+- Rust stable, installed through rustup;
+- Bun 1.4;
+- a terminal supported by crossterm;
+- Xcode command-line tools on macOS, or the corresponding native toolchain on Linux and Windows.
+
+Application consumers need Node.js 18 or newer.
+
+## Install
+
+```bash
+bun install
+```
+
+The workspace contains:
+
+<FileTree>
+
+- packages/
+  - native/ — Rust cdylib, native runtime, generated napi loader/types
+  - react/ — React reconciler, JSX runtime, hooks, test harness
+- examples/ — runnable terminal applications
+- docs/ — Blume documentation site
+
+</FileTree>
+
+## Task orchestration
+
+[Turborepo](https://turborepo.dev) runs every task over Bun workspaces. Turborepo supports Bun 1.2 and later, and this repository pins Bun 1.4.0 through `packageManager`, so no second package manager is required.
+
+`turbo.json` declares the task graph. Tasks resolve their own ordering, so `bun run test` builds the native addon first without a hand-written chain:
+
+```text
+@ratatuix/native#build  ->  @ratatuix/react#build  ->  @ratatuix/examples#typecheck
+docs#build              (independent, runs in parallel)
+```
+
+One package-level override exists, because the root defaults are wrong for it:
+
+- `packages/native/turbo.json` declares `index.js`, `index.d.ts`, and `*.node` as build outputs. napi-rs generates them, but they are tracked files, so the glob must not apply repo-wide. Inputs are scoped to Rust sources, so editing a Markdown file cannot invalidate a native build.
+
+Unchanged inputs replay from cache. A second `bun run check` reports `FULL TURBO` and finishes in milliseconds. Delete `.turbo/` to force a cold run.
+
+## Common commands
+
+```bash
+bun run build                 # release native addon + React + docs site
+bun run build:native:debug    # faster native development build
+bun run build:react           # React declarations and ESM
+bun run build:docs            # static documentation site
+bun run test                  # Cargo + Vitest
+bun run check                 # complete local gate
+bun run dev:docs              # documentation site on localhost:4321
+bun run example:counter       # alternate-screen TUI
+```
+
+The complete check expands to:
+
+```bash
+turbo run lint typecheck test build doctor validate
+```
+
+Individual task families:
+
+```bash
+bun run lint                  # cargo fmt --check + clippy
+bun run typecheck             # example type checking
+bun run test:native
+bun run test:react
+```
+
+:::note[Examples stay outside Turborepo]
+A terminal application drawing to the alternate screen cannot share a terminal with a task runner's output.
+:::
+
+## Native development
+
+The Rust crate is `packages/native`. napi-rs generates:
+
+- `index.js` — the cross-platform loader;
+- `index.d.ts` — declarations derived from the `#[napi]` exports;
+- `ratatuix-native.<target>.node` — the local native binary.
+
+Build after a Rust or napi signature change:
+
+```bash
+bun run build:native:debug
+```
+
+:::warning[Restart every process afterwards]
+Node's `process.dlopen()` has no matching unload operation. Requiring a newly built `.node` file in the same process does not replace live native state.
+:::
+
+Rust-only logic can be tested without building the Node addon:
+
+```bash
+cd packages/native
+cargo test
+cargo clippy --all-targets -- -D warnings
+```
+
+### Generated files
+
+`packages/native/index.js` and `packages/native/index.d.ts` are committed, because they are the package loader and public declaration surface. Regenerate both with napi-rs; never hand-edit them.
+
+Native `.node` files, Cargo targets, the React `dist` directory, and generated platform package directories are build output and stay uncommitted.
+
+## React development
+
+The React entry point is `packages/react/src/index.ts`; reconciler, hooks, types, and testing modules sit beside it.
+
+```bash
+bun run build:react
+bun run test:react
+```
+
+React-only changes do not require a native rebuild unless the shared `NativeRenderer` contract changed.
+
+The package's own TypeScript build uses React's JSX source, to avoid self-resolving its generated `dist` declarations. Consumer projects opt into `@ratatuix/react` through their own `jsxImportSource`.
+
+### Hot remount
+
+`render()` stores its renderer and root slot on `globalThis`. Under `bun --hot`, re-evaluating the entry module disposes the old React tree and mounts a fresh one against the same native terminal host.
+
+That is a remount, not state-preserving Fast Refresh. React state resets; native terminal ownership stays stable.
+
+## Documentation site
+
+This site lives in `docs/` and is built with [Blume](https://blume.js.org).
+
+```bash
+bun run dev:docs     # http://localhost:4321
+bun run build:docs   # emits docs/dist
+bun run doctor:docs  # config, content, and nav diagnostics
+```
+
+Content lives under `docs/content/docs/`. Each folder's order, title, and icon come from its `meta.ts`, and the sidebar is generated from the directory tree — there is no hand-maintained navigation list.
+
+:::warning[Frontmatter is strictly validated]
+Blume rejects unknown frontmatter keys, so a typo fails the build rather than being silently ignored. Only `title`, `description`, and the documented `sidebar`, `seo`, and `search` objects are accepted.
+:::
+
+Page bodies start at `##`, because the frontmatter `title` is rendered as the page's `h1`. Cross-document links are absolute site paths such as `/core-concepts/layout`.
+
+`bun run check` runs both `blume doctor` and `blume validate`, so an unknown frontmatter key or a broken internal link fails the gate rather than shipping.
+
+Keep code examples aligned with the exported APIs, and use fixed-width spaces deliberately in TestBackend snapshots.
+
+## See also
+
+[Architecture](/core-concepts/architecture) · [Testing](/testing) · [Runtime support](/getting-started/runtime-support)

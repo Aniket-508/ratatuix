@@ -19,6 +19,9 @@
       "dependsOn": ["^build"]
     },
     "doctor": {},
+    "validate": {
+      "dependsOn": ["build"]
+    },
     "dev": {
       "cache": false,
       "persistent": true

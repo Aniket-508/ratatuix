@@ -1,0 +1,66 @@
+---
+title: Hooks and primitives
+description: The React hooks the adapter exposes, with exact signatures.
+---
+
+```ts
+useRatatuix(): NativeRenderer | null
+useRatatuixRequired(): NativeRenderer
+useTerminalSize(): TerminalSize
+```
+
+<TypeTable
+  type={{
+    useRatatuix: {
+      type: "() => NativeRenderer | null",
+      description: "The active native renderer, or null when called outside a root.",
+    },
+    useRatatuixRequired: {
+      type: "() => NativeRenderer",
+      description: "Same, but throws instead of returning null. Use when a renderer is mandatory.",
+    },
+    useTerminalSize: {
+      type: "() => TerminalSize",
+      description:
+        "Current terminal size in cells. Seeds from getWindowSize(), falling back to zeroes, and re-subscribes when the renderer changes.",
+    },
+  }}
+/>
+
+## Reading the terminal size
+
+```tsx
+import { useTerminalSize } from "@ratatuix/react"
+
+function StatusBar() {
+  const { width, height } = useTerminalSize()
+  return <text>{width}x{height}</text>
+}
+```
+
+`useTerminalSize` seeds from `renderer.getWindowSize()`, falling back to `{ width: 0, height: 0 }` when there is no renderer yet, and re-subscribes if the renderer changes.
+
+## Reaching the renderer directly
+
+`useRatatuix()` returns `null` outside a root, which is useful when a component may render in a non-terminal context. `useRatatuixRequired()` throws instead, which is what you want when the renderer is a hard requirement:
+
+```tsx
+import { useRatatuixRequired } from "@ratatuix/react"
+
+function ScrollReset({ id }: { id: number }) {
+  const renderer = useRatatuixRequired()
+  return <text onClick={() => renderer.scrollTo?.(id, 0, 0)}>top</text>
+}
+```
+
+## There is no keyboard or paste hook
+
+Global keys are handled with `onKeyDown` on a focused element. Put `tabIndex={0}` and `autoFocus` on your root and rely on keyboard events bubbling to it — see [React adapter](/adapters/react).
+
+## Resize has no prop form
+
+There is no `onResize` element prop. Resize is emitted with `elementId: 0` and reaches you through `useTerminalSize()`, or through `EventRegistry.subscribe("resize", handler)` — see [Native runtime](/reference/native-runtime).
+
+## See also
+
+[React adapter](/adapters/react) · [Event payload](/reference/events) · [Render API](/reference/render-api)

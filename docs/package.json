@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "blume dev",
     "build": "blume build",
-    "doctor": "blume doctor"
+    "doctor": "blume doctor",
+    "validate": "blume validate"
   },
   "dependencies": {
     "blume": "^1.5.3"

@@ -1,0 +1,36 @@
+---
+title: Adapters
+description: How a JavaScript framework drives the shared native renderer, and what the adapter layer is responsible for.
+---
+
+An adapter is the layer that turns a framework's reconciliation output into native mutations. Everything below it — layout, styling, colors, text, events, focus, redraw — lives in Rust and is described in [Core concepts](/core-concepts).
+
+<CardGroup cols={2}>
+  <Card title="React adapter" href="/adapters/react" icon="atom">
+    A real `react-reconciler` host in mutation mode. No build step.
+  </Card>
+  <Card title="Native runtime" href="/reference/native-runtime" icon="cpu">
+    The `NativeRenderer` contract an adapter is written against.
+  </Card>
+</CardGroup>
+
+## What an adapter owns
+
+| Responsibility | Where it lives |
+| --- | --- |
+| Component lifecycle | the adapter |
+| Event closures and their registry | the adapter |
+| JSX types | the adapter |
+| Mutation batching | `@ratatuix/native/runtime` |
+| Retained element tree | Rust |
+| Layout, paint, hit testing, focus | Rust |
+
+Rust never stores a framework fiber or a JavaScript closure. It receives numeric element IDs, strings, style data, listener flags, and ordered child mutations. That boundary is what keeps the native core framework-agnostic — see [Architecture](/core-concepts/architecture).
+
+## Writing against the contract
+
+The renderer interface an adapter targets is small and DOM-shaped, and is documented in full at [Native runtime](/reference/native-runtime). `wrapWithBatching` supplies the queueing and single-FFI-crossing behaviour, so an adapter only has to decide *when* a commit is finished.
+
+## See also
+
+[React adapter](/adapters/react) · [Architecture](/core-concepts/architecture) · [Native runtime](/reference/native-runtime) · [Render API](/reference/render-api)

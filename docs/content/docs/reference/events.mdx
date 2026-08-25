@@ -1,0 +1,111 @@
+---
+title: Event payload
+description: Every field on an EventPayload, which events populate it, and every normalised key name.
+---
+
+Every handler receives one `EventPayload`. Only `elementId` and `eventType` are always present; everything else is populated per event type.
+
+## Fields
+
+<TypeTable
+  type={{
+    elementId: {
+      type: "number",
+      required: true,
+      description:
+        "The element whose listener is being invoked. During bubbling each ancestor receives its own payload carrying its own id.",
+    },
+    eventType: {
+      type: "string",
+      required: true,
+      description: "The event name, such as click or keyDown.",
+    },
+    x: { type: "number", description: "Column, in terminal cells. Mouse events and scroll." },
+    y: { type: "number", description: "Row, in terminal cells. Mouse events and scroll." },
+    button: { type: "number", description: "0 left, 1 middle, 2 right." },
+    clickCount: { type: "number", description: "Set only on click, and always 1." },
+    isRightClick: { type: "boolean", description: "Set only on click." },
+    pressedButton: {
+      type: "number",
+      description: "Set only on mouseMove, and only while a button is held.",
+    },
+    key: { type: "string", description: "Normalised key name. See the table below." },
+    keyChar: {
+      type: "string",
+      description:
+        "The literal character. Populated only for printable keys, Enter, and Tab/BackTab.",
+    },
+    isHeld: { type: "boolean", description: "true for key auto-repeat." },
+    deltaX: { type: "number", description: "Horizontal wheel delta in columns. scroll only." },
+    deltaY: { type: "number", description: "Vertical wheel delta in rows. scroll only." },
+    hovered: {
+      type: "boolean",
+      description: "true on mouseEnter, false on mouseLeave.",
+    },
+    modifiers: {
+      type: "EventModifiers",
+      description: "shift, ctrl, alt, cmd. cmd is Command on macOS and Super elsewhere.",
+    },
+    width: { type: "number", description: "Resize payload only." },
+    height: { type: "number", description: "Resize payload only." },
+    value: {
+      type: "string",
+      description: "The pasted string on paste. Otherwise reserved.",
+    },
+  }}
+/>
+
+Coordinates and deltas are always **terminal cells**, never pixels. One wheel notch is three rows or columns.
+
+## Modifiers
+
+```ts
+interface EventModifiers {
+  shift: boolean
+  ctrl: boolean
+  alt: boolean
+  cmd: boolean
+}
+```
+
+```tsx
+onKeyDown={(event) => {
+  if (event.key === "c" && event.modifiers?.ctrl) quit()
+}}
+```
+
+## Key names
+
+`key` is the literal character for printable keys. Otherwise it is one of:
+
+| Group | Values |
+| --- | --- |
+| Editing | `enter`, `backspace`, `delete`, `insert`, `tab` |
+| Navigation | `left`, `right`, `up`, `down`, `home`, `end`, `pageUp`, `pageDown` |
+| Control | `escape`, `capsLock`, `scrollLock`, `numLock`, `printScreen`, `pause`, `menu` |
+| Function | `f1` through `fN` |
+| Other | `null`, `keypadBegin`, `media`, `modifier` |
+
+`keyChar` is populated only for printable characters, `enter` (as `\n`), and Tab (as `\t`). BackTab also reports `key: "tab"`.
+
+:::warning[Tab never reaches onKeyDown]
+Tab and Shift+Tab are consumed for focus traversal and return before dispatch. They appear in this table because they exist as key names in the payload type, not because you can observe them from a handler. See [Events](/core-concepts/events).
+:::
+
+## Which events set what
+
+| Event | Populated fields |
+| --- | --- |
+| `click` | `x`, `y`, `button`, `clickCount`, `isRightClick`, `modifiers` |
+| `mouseDown`, `mouseUp` | `x`, `y`, `button`, `modifiers` |
+| `mouseMove` | `x`, `y`, `pressedButton` while dragging, `modifiers` |
+| `mouseEnter`, `mouseLeave` | `x`, `y`, `hovered` |
+| `keyDown`, `keyUp` | `key`, `keyChar`, `isHeld`, `modifiers` |
+| `focus`, `blur` | no extra fields |
+| `scroll` | `x`, `y`, `deltaX`, `deltaY` |
+| `paste` | `value` |
+| resize | `width`, `height`, with `elementId: 0` |
+
+## See also
+
+[Events](/core-concepts/events) · [Focus and scrolling](/core-concepts/focus) · [Hooks and primitives](/reference/hooks)

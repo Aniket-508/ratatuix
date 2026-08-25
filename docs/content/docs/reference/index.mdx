@@ -1,0 +1,55 @@
+---
+title: Reference
+description: The exact public API surface of every ratatuix package.
+---
+
+<CardGroup cols={2}>
+  <Card title="Style props" href="/reference/style-props" icon="list">
+    All 55 style properties with units, defaults, and inheritance.
+  </Card>
+  <Card title="Event payload" href="/reference/events" icon="mouse-pointer">
+    Every field on an event, and every key name.
+  </Card>
+  <Card title="Hooks and primitives" href="/reference/hooks" icon="anchor">
+    The React hooks, with exact signatures.
+  </Card>
+  <Card title="Render API" href="/reference/render-api" icon="play">
+    `render`, `createRoot`, terminal options, and lifecycle.
+  </Card>
+  <Card title="Native runtime" href="/reference/native-runtime" icon="cpu">
+    The `NativeRenderer` contract, batching, and the event registry.
+  </Card>
+</CardGroup>
+
+## Package entry points
+
+| Package | Subpaths |
+| --- | --- |
+| `@ratatuix/native` | `.`, `./runtime` |
+| `@ratatuix/react` | `.`, `./testing`, `./jsx-runtime`, `./jsx-dev-runtime` |
+
+Peer dependency: React `^18 || ^19`. Node `>=18`.
+
+## Exports by package
+
+### `@ratatuix/react`
+
+| Export | Documented in |
+| --- | --- |
+| `render`, `createRoot`, `createRenderer`, `shutdown`, `resetRender` | [Render API](/reference/render-api) |
+| `useRatatuix`, `useRatatuixRequired`, `useTerminalSize` | [Hooks and primitives](/reference/hooks) |
+| `createTestRoot`, `TestRenderer`, `TestLocator` | [React test harness](/testing/react) |
+| `flushSync`, `reconciler` | [React adapter](/adapters/react) |
+| `RatatuixRenderer`, `TestRatatuixRenderer` | [Native runtime](/reference/native-runtime) |
+
+### `@ratatuix/native/runtime`
+
+| Export | Documented in |
+| --- | --- |
+| `EventRegistry`, `wrapWithBatching`, `installProcessCleanup` | [Native runtime](/reference/native-runtime) |
+
+These are not re-exported by the adapter barrel.
+
+## Element and style types
+
+`div` and `text` are the only host elements — see [Elements](/elements). The shared types `StyleDesc`, `DimensionValue`, `BorderStyle`, `Overflow`, `TextAlign`, and `WhiteSpace` are re-exported by `@ratatuix/react`.
