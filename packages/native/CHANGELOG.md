@@ -1,9 +1,6 @@
----
-packages:
-  "group:ratatuix": minor
----
+## @ratatuix/native@0.1.0
 
-## Initial release
+### Initial release
 
 - Add the native napi-rs retained element tree, Taffy layout, ratatui painter, and dirty-driven terminal loop.
 - Add React and SolidJS mutation renderers, typed JSX elements, event registries, hooks, and hot-remount lifecycles.

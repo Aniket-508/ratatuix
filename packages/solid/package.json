@@ -1,6 +1,6 @@
 {
   "name": "@ratatuix/solid",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "SolidJS bindings for ratatui through the Ratatuix native renderer",
   "license": "Apache-2.0",
   "type": "module",
@@ -11,7 +11,13 @@
   },
   "homepage": "https://github.com/tarkaworks/ratatuix#readme",
   "bugs": "https://github.com/tarkaworks/ratatuix/issues",
-  "keywords": ["solid", "solidjs", "ratatui", "terminal", "tui"],
+  "keywords": [
+    "solid",
+    "solidjs",
+    "ratatui",
+    "terminal",
+    "tui"
+  ],
   "engines": {
     "node": ">=18"
   },
@@ -19,7 +25,9 @@
     "access": "public",
     "provenance": true
   },
-  "sideEffects": ["./dist/compiler/preload.js"],
+  "sideEffects": [
+    "./dist/compiler/preload.js"
+  ],
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "exports": {
@@ -54,7 +62,10 @@
       "default": "./dist/compiler/preload.js"
     }
   },
-  "files": ["dist", "THIRD_PARTY_NOTICES.md"],
+  "files": [
+    "dist",
+    "THIRD_PARTY_NOTICES.md"
+  ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "test": "bun test"
