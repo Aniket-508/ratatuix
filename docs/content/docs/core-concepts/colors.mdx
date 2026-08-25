@@ -1,0 +1,102 @@
+---
+title: Colors
+description: Palette names, indexed colors, and truecolor, plus the precedence rule that makes a palette name beat an identically spelled CSS color.
+---
+
+Any color property accepts a string. Four formats are recognised, and the order they are tried in **is** the precedence rule.
+
+## Resolution order
+
+<Steps>
+  <Step title="reset, transparent, none">
+    Trimmed and case-insensitive. Resolves to the terminal's own default color.
+  </Step>
+  <Step title="ansi(N)">
+    An xterm-256 indexed color. Whitespace is tolerated, so `ansi (240)` works. `N` must fit a byte.
+  </Step>
+  <Step title="ratatui's parser">
+    The 16 palette names, a bare numeric string, and `#rrggbb` truecolor.
+  </Step>
+  <Step title="CSS Color 4">
+    `rgb()`, `hsl()`, `oklch()`, 3-digit `#f80`, and CSS named colors, all resolving to truecolor RGB.
+  </Step>
+</Steps>
+
+## The precedence rule
+
+:::warning[A palette name beats the CSS color of the same spelling]
+`color: "red"` resolves to the **palette** red — which the user's terminal theme is free to retint to whatever it likes — and **not** to `rgb(255, 0, 0)`.
+
+Use `color: "#ff0000"` when you need an exact truecolor the theme cannot change. Use `color: "red"` when you *want* to respect the user's theme.
+:::
+
+This is usually the behaviour you want in a terminal: a themed palette makes your app fit the user's colour scheme. It is only a problem when you assumed a hex value.
+
+## Palette names
+
+| Name | Name | Name | Name |
+| --- | --- | --- | --- |
+| `black` | `red` | `green` | `yellow` |
+| `blue` | `magenta` | `cyan` | `gray` |
+| `darkGray` | `lightRed` | `lightGreen` | `lightYellow` |
+| `lightBlue` | `lightMagenta` | `lightCyan` | `white` |
+
+Plus `reset`.
+
+Spelling is forgiving. Spaces, hyphens, and underscores are stripped, and matching is case-insensitive, so all of these are the same color:
+
+```ts
+"lightCyan"
+"light-cyan"
+"light cyan"
+"LIGHTCYAN"
+```
+
+Aliases are also accepted: `bright*` maps to `light*`, and `grey`, `silver` both map to `gray`. `lightBlack` maps to `darkGray`, and `lightWhite` maps to `white`.
+
+## Two gotchas
+
+:::danger[`lightGray` is white]
+Because of ratatui's alias chain, `"lightGray"` resolves to **white**, not to a light grey. If you want grey, use `"gray"` or an indexed value such as `"ansi(248)"`.
+:::
+
+:::note[A bare number is an indexed color]
+`color: "240"` is identical to `color: "ansi(240)"`. A numeric string is never parsed as a decimal RGB value.
+:::
+
+## Failure mode
+
+An unparseable string drops **only that property**. The rest of the style object still applies, and the element still renders.
+
+```tsx
+// backgroundColor is dropped; padding and color still apply.
+<div style={{ backgroundColor: "not-a-color", padding: 1, color: "cyan" }} />
+```
+
+Empty and whitespace-only strings are rejected the same way. `ansi(256)` is out of range for a byte, so it fails every stage and is dropped.
+
+## The color properties
+
+| Property | Inherits | Default |
+| --- | --- | --- |
+| `color` | yes | the terminal foreground |
+| `backgroundColor` | no | transparent |
+| `borderColor` | — | the inherited foreground |
+| `underlineColor` | yes | the current foreground |
+
+Because `color` inherits and `backgroundColor` does not, setting `color` on a container styles all of its descendant text, while a background stays exactly where you put it.
+
+## Choosing a format
+
+| Goal | Use |
+| --- | --- |
+| Respect the user's terminal theme | a palette name, `"cyan"` |
+| A specific shade, everywhere | truecolor, `"#22d3ee"` |
+| A 256-colour ramp for shading | `"ansi(235)"` |
+| Fall back to the terminal default | `"reset"` |
+
+Truecolor requires a terminal that supports 24-bit color. Indexed and palette colors work essentially everywhere.
+
+## See also
+
+[Styling](/core-concepts/styling) · [Style props](/reference/style-props)

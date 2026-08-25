@@ -1,0 +1,114 @@
+---
+title: Hooks and primitives
+description: React hooks and Solid primitives, with exact signatures and the capabilities only one adapter has.
+---
+
+The two adapters expose different sets. This page is the authoritative list; [Adapters](/adapters) has the comparison table.
+
+## React
+
+```ts
+useRatatuix(): NativeRenderer | null
+useRatatuixRequired(): NativeRenderer
+useTerminalSize(): TerminalSize
+```
+
+<TypeTable
+  type={{
+    useRatatuix: {
+      type: "() => NativeRenderer | null",
+      description: "The active native renderer, or null when called outside a root.",
+    },
+    useRatatuixRequired: {
+      type: "() => NativeRenderer",
+      description: "Same, but throws instead of returning null. Use when a renderer is mandatory.",
+    },
+    useTerminalSize: {
+      type: "() => TerminalSize",
+      description:
+        "Current terminal size in cells. Seeds from getWindowSize(), falling back to zeroes, and re-subscribes when the renderer changes.",
+    },
+  }}
+/>
+
+```tsx
+import { useTerminalSize } from "@ratatuix/react"
+
+function StatusBar() {
+  const { width, height } = useTerminalSize()
+  return <text>{width}x{height}</text>
+}
+```
+
+:::note[React has no keyboard or paste hook]
+There is no `useKeyboard` and no `usePaste`. Handle global keys with `onKeyDown` on a focused element — put `tabIndex={0}` and `autoFocus` on your root, and rely on keyboard events bubbling to it. See [React adapter](/adapters/react).
+:::
+
+## Solid
+
+```ts
+useRenderer(): NativeRenderer
+useTerminalDimensions(): Accessor<TerminalSize>
+onResize(handler: (size: TerminalSize) => void): void
+useKeyboard(handler: (event: EventPayload) => void, options?: KeyboardOptions): void
+usePaste(handler: (event: EventPayload) => void): void
+
+interface KeyboardOptions {
+  event?: "keyDown" | "keyUp"
+}
+```
+
+<TypeTable
+  type={{
+    useRenderer: {
+      type: "() => NativeRenderer",
+      description: "The active native renderer.",
+    },
+    useTerminalDimensions: {
+      type: "() => Accessor<TerminalSize>",
+      description: "A signal accessor for the terminal size in cells.",
+    },
+    onResize: {
+      type: "(handler: (size: TerminalSize) => void) => void",
+      description: "Imperative resize subscription, cleaned up automatically.",
+    },
+    useKeyboard: {
+      type: "(handler, options?) => void",
+      description:
+        "Global key handler registered on the root container. Defaults to keyDown; pass event: keyUp to switch.",
+    },
+    usePaste: {
+      type: "(handler) => void",
+      description: "Global bracketed-paste handler registered on the root container.",
+    },
+  }}
+/>
+
+```tsx
+/** @jsxImportSource @ratatuix/solid */
+import { useKeyboard, useTerminalDimensions } from "@ratatuix/solid"
+
+function StatusBar() {
+  const size = useTerminalDimensions()
+  useKeyboard((event) => {
+    if (event.key === "r") refresh()
+  })
+  return <text>{size().width}x{size().height}</text>
+}
+```
+
+Because `useKeyboard` and `usePaste` register on the **root container**, they are genuinely global and need nothing focused.
+
+All Solid primitives auto-clean via `onCleanup`, and all throw when used outside a root:
+
+```text
+Ratatuix Solid hook used outside render()
+```
+
+## Resize has no prop form
+
+Neither adapter has an `onResize` element prop. Resize is emitted with `elementId: 0` and reaches you only through these subscriptions, or through `EventRegistry.subscribe("resize", handler)` — see [Native runtime](/reference/native-runtime).
+
+## See also
+
+[Adapters](/adapters) · [Event payload](/reference/events) · [Render API](/reference/render-api)

@@ -1,0 +1,110 @@
+---
+title: React adapter
+description: A real react-reconciler host config in mutation mode, with no build step and no shadow DOM.
+---
+
+`@ratatuix/react` is a genuine `react-reconciler` host running in mutation mode. React 18 and 19 are both supported. There is no build step, no Babel plugin, and no JavaScript shadow tree — host instances hold only an ID, a type, and props, while Rust owns everything visible.
+
+## Setup
+
+```bash
+bun add @ratatuix/react react
+```
+
+```json title="tsconfig.json"
+{
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "jsxImportSource": "@ratatuix/react"
+  }
+}
+```
+
+## Exports
+
+| Export | Kind | Signature |
+| --- | --- | --- |
+| `render` | function | `(node: ReactNode, options?: RenderOptions) => Root` |
+| `createRoot` | function | `(nativeRenderer: NativeRenderer) => Root` |
+| `createRenderer` | function | `(onEvent?: (event: EventPayload) => void) => RatatuixRenderer` |
+| `shutdown` | function | `() => void` |
+| `resetRender` | function | `() => void` |
+| `flushSync` | const | the reconciler's synchronous flush |
+| `reconciler` | const | the raw `react-reconciler` instance |
+| `useRatatuix` | hook | `() => NativeRenderer \| null` |
+| `useRatatuixRequired` | hook | `() => NativeRenderer` |
+| `useTerminalSize` | hook | `() => TerminalSize` |
+
+`createTestRoot`, `TestRenderer`, and `TestLocator` come from the same package — see [React test harness](/testing/react). The native classes `RatatuixRenderer` and `TestRatatuixRenderer` are re-exported for custom hosts.
+
+## Rendering
+
+```ts
+interface Root {
+  render(node: ReactNode): void
+  unmount(): void
+}
+```
+
+Only the **first** `render` call creates the native renderer, initialises the terminal, and installs process cleanup. Subsequent calls reuse it.
+
+## Hot reload
+
+`render` stores the renderer on a `globalThis` slot keyed `__ratatuixRenderHost`. Under `bun --hot`, a save remounts React onto the same TTY instead of opening a second terminal.
+
+`shutdown()` unmounts, calls `renderer.shutdown?.()`, removes the process hooks, and deletes the slot. `resetRender()` is the test-only variant that skips `renderer.shutdown()`, for when an injected renderer does not own terminal state.
+
+## Global keys need a focused element
+
+React has no keyboard or paste hook. Keyboard events bubble from the focused element to the root, so a root handler sees every unconsumed key:
+
+```tsx
+import { useState } from "react"
+import { render, shutdown } from "@ratatuix/react"
+
+function App() {
+  const [count, setCount] = useState(0)
+
+  return (
+    <div
+      tabIndex={0}
+      autoFocus
+      onKeyDown={(event) => {
+        if (
+          event.key === "q" ||
+          event.key === "escape" ||
+          (event.key === "c" && event.modifiers?.ctrl)
+        ) {
+          shutdown()
+          process.exit(0)
+        }
+      }}
+      style={{ width: "100%", height: "100%", alignItems: "center", justifyContent: "center" }}
+    >
+      <text tabIndex={0} onClick={() => setCount((current) => current + 1)}>
+        Count: {count}
+      </text>
+    </div>
+  )
+}
+
+render(<App />, { title: "counter" })
+```
+
+This is the pattern the shipped counter example uses.
+
+## How commits reach Rust
+
+React calls several host methods during one commit. They are queued in JavaScript and cross the FFI boundary exactly once, from `resetAfterCommit`.
+
+`commitUpdate` re-sends the **entire** style object every time — React does not diff style. Rust compares it against the retained style before advancing the revision, which is what stops every commit from repainting the terminal. See [the redraw model](/core-concepts/redraw).
+
+## Escape hatches
+
+:::note[`reconciler` and `flushSync` are not everyday API]
+`reconciler` is the raw `react-reconciler` instance, exposed for tooling. `flushSync` is mainly useful in tests, where it makes a state update and its resulting paint synchronous. Neither has a Solid counterpart.
+:::
+
+## See also
+
+[React quickstart](/getting-started/react) · [React test harness](/testing/react) · [Hooks and primitives](/reference/hooks) · [Render API](/reference/render-api)

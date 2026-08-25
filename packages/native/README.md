@@ -28,4 +28,4 @@ renderer.commitMutations()
 
 Tests can use `TestRatatuixRenderer`, which renders through ratatui's `TestBackend` without taking over a TTY.
 
-See the [main README](https://github.com/tarkaworks/ratatuix#readme) and [architecture guide](https://github.com/tarkaworks/ratatuix/blob/main/docs/architecture.md).
+See the [main README](https://github.com/tarkaworks/ratatuix#readme) and [architecture guide](https://github.com/tarkaworks/ratatuix/blob/main/docs/content/docs/core-concepts/architecture.mdx).

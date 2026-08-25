@@ -1,0 +1,124 @@
+---
+title: Native runtime
+description: The NativeRenderer contract, mutation batching, and the event registry, for custom hosts and tooling.
+---
+
+`@ratatuix/native/runtime` holds the framework-neutral half of the bridge. Both adapters build on it; neither re-exports it.
+
+```ts
+import { EventRegistry, wrapWithBatching, installProcessCleanup } from "@ratatuix/native/runtime"
+```
+
+Exported types: `NativeRenderer`, `NativeValue`, `RatatuixEventLike`, `BatchingOptions`, `MutationTuple`, `HostElementType`, `StyleDesc`, and the style enums.
+
+:::note
+These are not re-exported by `@ratatuix/react` or `@ratatuix/solid`. Import them from the native package when writing a custom host or tooling.
+:::
+
+## The NativeRenderer contract
+
+```ts
+interface NativeRenderer {
+  createElement(id: number, elementType: string): void
+  destroyElement(id: number): number[]
+  appendChild(parentId: number, childId: number): void
+  removeChild(parentId: number, childId: number): void
+  insertBefore(parentId: number, childId: number, beforeId: number): void
+  setStyle(id: number, style: string | object): void
+  setText(id: number, content: string): void
+  setEventListener(id: number, eventType: string, hasHandler: boolean): void
+  setRoot(id: number): void
+  setCustomProp(id: number, key: string, value: unknown): void
+  commitMutations(): void
+  applyBatch?(json: string): number[]
+}
+```
+
+JavaScript allocates monotonically increasing numeric IDs. Rust converts them to `u64` after rejecting negative, fractional, non-finite, and JavaScript-unsafe values.
+
+`destroyElement` returns every ID it destroyed recursively, so the caller can drop the corresponding event closures.
+
+## Mutation batching
+
+```ts
+wrapWithBatching(renderer: NativeRenderer, options?: BatchingOptions): NativeRenderer
+```
+
+Returns a proxy that queues mutations and crosses the FFI boundary **once per commit** via `applyBatch`. Each operation is recorded as a tuple:
+
+```json
+[
+  ["createElement", 1, "div"],
+  ["createElement", 2, "text"],
+  ["setText", 2, "hello"],
+  ["appendChild", 1, 2],
+  ["setRoot", 1]
+]
+```
+
+<TypeTable
+  type={{
+    onDestroyed: {
+      type: "(elementId: number) => void",
+      description:
+        "Called for every destroyed descendant after a batch applies, so callers can release event closures.",
+    },
+  }}
+/>
+
+Two behaviours worth knowing:
+
+- **The queue is cleared before cleanup callbacks run.** A throwing `onDestroyed` callback therefore cannot leave a committed queue to be re-applied on the next commit, which would double-apply mutations Rust already has.
+- **Rust validates the whole batch first.** If one tuple is malformed the entire batch fails and retained state is unchanged.
+
+When the underlying renderer has no `applyBatch`, `wrapWithBatching` falls back to a proxy that JSON-stringifies the `setStyle` and `setCustomProp` arguments and passes calls straight through.
+
+## The event registry
+
+```ts
+class EventRegistry<Event> {
+  dispatch(event: Event): void
+  register(elementId: number, eventType: string, handler: (event: Event) => void): void
+  unregister(elementId: number, eventType: string): void
+  unregisterElement(elementId: number): void
+  clearElements(): void
+  subscribe(eventType: string, handler: (event: Event) => void): () => void
+}
+```
+
+Each adapter instantiates **its own** registry, so React and Solid handler tables never share state within one process.
+
+`dispatch` invokes at most one handler per element-and-event pair, plus every global subscriber. Bubbling is not performed here — Rust emits one payload per listening ancestor, so the registry only has to route each payload to its own element. See [Events](/core-concepts/events).
+
+`subscribe` is how you reach events with no element, most importantly resize:
+
+```ts
+const unsubscribe = eventRegistry.subscribe("resize", (event) => {
+  console.error(event.width, event.height)
+})
+```
+
+Resize is always delivered with `elementId: 0`.
+
+## Signature differences across the layers
+
+`setStyle` is declared differently on purpose:
+
+| Layer | Declaration |
+| --- | --- |
+| napi (`index.d.ts`) | `setStyle(id: number, styleJson: string)` |
+| `NativeRenderer` | `setStyle(id: number, style: string \| object)` |
+
+`wrapWithBatching` bridges them by stringifying at the boundary, which avoids a second parse. `setCustomProp` is handled the same way and is batched under the opcode `setCustomPropValue`.
+
+## Process cleanup
+
+```ts
+installProcessCleanup(renderer): () => void
+```
+
+Registers `exit`, `SIGINT` (exit 130), and `SIGTERM` (exit 143) handlers that always restore the terminal, and returns a remover.
+
+## See also
+
+[Architecture](/core-concepts/architecture) · [The redraw model](/core-concepts/redraw) · [Render API](/reference/render-api)

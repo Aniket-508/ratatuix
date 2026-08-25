@@ -140,4 +140,4 @@ test("updates a signal", () => {
 
 The test harness exposes exact cell lines, retained text/tree data, bounds, native click/key simulation, focus, scrolling, resizing, and draw counts.
 
-See the [main README](https://github.com/tarkaworks/ratatuix#readme), [architecture guide](https://github.com/tarkaworks/ratatuix/blob/main/docs/architecture.md), and [testing guide](https://github.com/tarkaworks/ratatuix/blob/main/docs/testing.md).
+See the [main README](https://github.com/tarkaworks/ratatuix#readme), [architecture guide](https://github.com/tarkaworks/ratatuix/blob/main/docs/content/docs/core-concepts/architecture.mdx), and [testing guide](https://github.com/tarkaworks/ratatuix/blob/main/docs/content/docs/testing/index.mdx).

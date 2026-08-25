@@ -1,0 +1,56 @@
+---
+title: Adapters
+description: Both adapters drive the same native renderer, but their hooks, render signatures, and root types genuinely differ.
+---
+
+Two adapters sit on one Rust core. Everything in [Core concepts](/core-concepts) — layout, styling, colors, text, events, focus, redraw — behaves identically under either.
+
+<CardGroup cols={2}>
+  <Card title="React adapter" href="/adapters/react" icon="atom">
+    A real `react-reconciler` host in mutation mode. No build step.
+  </Card>
+  <Card title="Solid adapter" href="/adapters/solid" icon="zap">
+    Solid's universal renderer, with fine-grained signal updates.
+  </Card>
+</CardGroup>
+
+## Capability comparison
+
+The asymmetry is real and worth reading before you choose.
+
+| Capability | `@ratatuix/react` | `@ratatuix/solid` |
+| --- | --- | --- |
+| Renderer access | `useRatatuix()`, `useRatatuixRequired()` | `useRenderer()` |
+| Terminal size | `useTerminalSize()` | `useTerminalDimensions()`, `onResize()` |
+| Global keyboard | none — use `onKeyDown` on a focused element | `useKeyboard()` |
+| Global paste | none — use `onPaste` | `usePaste()` |
+| `render` argument | a `ReactNode` | a **thunk**, `() => JSX.Element` |
+| `Root` shape | `{ render, unmount }` | `{ renderer, solid, flush, dispose }` |
+| Build step | none | Babel transform required |
+| Native classes re-exported | yes | no |
+| Commit coalescing | `resetAfterCommit` | a microtask |
+
+:::warning[The two `Root` types are not interchangeable]
+They share a name and nothing else. React's has `render` and `unmount`; Solid's has `flush` and `dispose`. Code written against one will not compile against the other.
+:::
+
+`PublicInstance` also differs: React's is `{ id, type, props }`, Solid's is `{ readonly id, readonly type }`.
+
+## Where Solid accepts more than it documents
+
+The Solid adapter supports arbitrary `on:<eventType>` listeners and `text` / `content` string props on any node. Neither appears in its own TypeScript `Props` type, and React supports neither. Treat them as undocumented escape hatches rather than a supported API.
+
+## Which to pick
+
+| You want | Pick |
+| --- | --- |
+| Zero build configuration | React |
+| A global key handler without focus plumbing | Solid |
+| Updates that skip re-render entirely | Solid |
+| The larger component ecosystem | React |
+
+Neither is a second-class citizen — both are tested against the same native `TestBackend` suite, and both ship in the same synchronized release.
+
+## See also
+
+[React quickstart](/getting-started/react) · [Solid quickstart](/getting-started/solid) · [Hooks and primitives](/reference/hooks) · [Render API](/reference/render-api)

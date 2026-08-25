@@ -1,0 +1,144 @@
+---
+title: Events
+description: Twelve handler props, bubbling produced in Rust rather than JavaScript, and terminal input expressed in cells and rows.
+---
+
+Input arrives from crossterm, is hit-tested against the last paint snapshot, and is delivered to JavaScript closures keyed by numeric element ID. Rust stores only *whether* an element listens for an event; closures never cross the FFI boundary.
+
+## The twelve handlers
+
+| Prop | Event | Bubbles |
+| --- | --- | --- |
+| `onClick` | `click` | Yes |
+| `onMouseDown` | `mouseDown` | Yes |
+| `onMouseUp` | `mouseUp` | Yes |
+| `onMouseEnter` | `mouseEnter` | No |
+| `onMouseLeave` | `mouseLeave` | No |
+| `onMouseMove` | `mouseMove` | Yes |
+| `onKeyDown` | `keyDown` | Yes |
+| `onKeyUp` | `keyUp` | Yes |
+| `onFocus` | `focus` | No |
+| `onBlur` | `blur` | No |
+| `onScroll` | `scroll` | No |
+| `onPaste` | `paste` | Yes |
+
+`click` is **synthesized**: it fires on `mouseUp` only when the press and the release hit the same element with the same button.
+
+Keyboard and paste events bubble from the **focused** element — or from the root when nothing is focused — upward.
+
+## Bubbling happens in Rust
+
+This is the part that differs most from a browser. Rust walks target → parent → … → root, collects every element with a listener for that event type, and emits **one separate payload per listener**, each carrying its own `elementId`. Order is strictly target-first, root-last.
+
+```mermaid
+flowchart LR
+  A[hit test finds target] --> B[walk target to root]
+  B --> C[collect elements with a listener]
+  C --> D[emit one payload per listener]
+  D --> E[JS registry invokes each handler]
+```
+
+:::note[There is no stopPropagation]
+Because the ancestor list is computed in Rust before any handler runs, a handler cannot cancel delivery to the elements above it. The JavaScript registry invokes exactly one handler per element-and-event pair, plus any global subscribers. Model propagation with your own state if you need to suppress an ancestor.
+:::
+
+`mouseEnter`, `mouseLeave`, and `scroll` use a single-target variant that notifies only the first ancestor with a listener.
+
+## Mouse input
+
+- `x` and `y` are **terminal cells**, not pixels.
+- `button` is `0` left, `1` middle, `2` right.
+- `mouseMove` also fires during drags. `pressedButton` is set only on `mouseMove`, and only while a button is held.
+- `clickCount` and `isRightClick` are set only on `click`.
+
+## Wheel and scrolling
+
+One wheel notch is **three rows or columns**:
+
+| Input | Delta |
+| --- | --- |
+| `ScrollUp` | `deltaY: -3` |
+| `ScrollDown` | `deltaY: +3` |
+| `ScrollLeft` | `deltaX: -3` |
+| `ScrollRight` | `deltaX: +3` |
+
+Scrolling walks up from the hit element to the nearest ancestor whose resolved `overflowY` or `overflowX` is `scroll`. If there is no such ancestor, nothing happens. Offsets clamp to the content extent, and `scroll` fires **only when the offset actually changed**. See [Focus and scrolling](/core-concepts/focus).
+
+## Keyboard
+
+:::warning[Tab and Shift+Tab never reach onKeyDown]
+Both are consumed for focus traversal and return before dispatch. Do not treat Tab as an observable key — you cannot intercept it to build your own traversal.
+:::
+
+`isHeld` is `true` for auto-repeat. Modifiers arrive as `shift`, `ctrl`, `alt`, and `cmd`, where `cmd` is Command on macOS and Super elsewhere. [Event payload](/reference/events) lists every field and key name.
+
+## Resize has no prop form
+
+Resize is emitted with `elementId: 0` and has no `onResize` prop. Consume it through a subscription instead:
+
+- React — `useTerminalSize()`
+- Solid — `useTerminalDimensions()` or `onResize()`
+- Either — `EventRegistry.subscribe("resize", handler)`
+
+## Only three non-style props cross the boundary
+
+`autoFocus`, `tabIndex`, and `testId`. Any other unrecognised prop is silently dropped by both adapters — there is no passthrough for arbitrary attributes.
+
+:::info[Solid accepts a little more]
+The Solid adapter additionally supports arbitrary `on:<eventType>` listeners, which its own TypeScript types do not declare. React supports no equivalent.
+:::
+
+## Handling input in each adapter
+
+<Tabs param="framework">
+  <Tab title="React">
+```tsx
+import { useState } from "react"
+import { render } from "@ratatuix/react"
+
+function Button() {
+  const [hits, setHits] = useState(0)
+
+  return (
+    <text
+      tabIndex={0}
+      autoFocus
+      onClick={() => setHits((n) => n + 1)}
+      onKeyDown={(event) => {
+        if (event.key === "enter") setHits((n) => n + 1)
+      }}
+    >
+      Hits: {hits}
+    </text>
+  )
+}
+
+render(<Button />, { title: "events" })
+```
+  </Tab>
+  <Tab title="Solid">
+```tsx
+/** @jsxImportSource @ratatuix/solid */
+import { createSignal } from "solid-js"
+import { render, useKeyboard } from "@ratatuix/solid"
+
+function Button() {
+  const [hits, setHits] = createSignal(0)
+
+  useKeyboard((event) => {
+    if (event.key === "enter") setHits((n) => n + 1)
+  })
+
+  return <text onClick={() => setHits((n) => n + 1)}>Hits: {hits()}</text>
+}
+
+render(() => <Button />, { title: "events" })
+```
+  </Tab>
+</Tabs>
+
+Note the asymmetry: Solid has a global `useKeyboard`, while React must put `onKeyDown` on a focused element. See [Adapters](/adapters).
+
+## See also
+
+[Event payload](/reference/events) · [Focus and scrolling](/core-concepts/focus) · [Hooks and primitives](/reference/hooks)

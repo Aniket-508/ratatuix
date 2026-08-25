@@ -1,0 +1,163 @@
+---
+title: Solid adapter
+description: Solid's universal renderer over the ratatuix core, with compiled fine-grained updates and genuinely global input primitives.
+---
+
+`@ratatuix/solid` implements Solid's **universal renderer** contract. Updates are fine-grained signal writes rather than a re-render followed by a diff — when a signal changes, only the affected host operation runs.
+
+## Setup
+
+```bash
+bun add @ratatuix/solid solid-js
+```
+
+Solid's reactivity is compiled, so a Babel transform is mandatory. It must be configured with `generate: "universal"` and `moduleName: "@ratatuix/solid"`. Three delivery paths ship:
+
+<Tabs>
+  <Tab title="Bun preload">
+```toml title="bunfig.toml"
+preload = ["@ratatuix/solid/preload"]
+```
+  </Tab>
+  <Tab title="Bun build plugin">
+```ts title="build.ts"
+import plugin from "@ratatuix/solid/bun-plugin"
+
+await Bun.build({
+  entrypoints: ["./app.tsx"],
+  plugins: [plugin],
+})
+```
+  </Tab>
+  <Tab title="Vite">
+```ts title="vite.config.ts"
+import solid from "vite-plugin-solid"
+
+export default {
+  plugins: [
+    solid({
+      solid: { generate: "universal", moduleName: "@ratatuix/solid" },
+    }),
+  ],
+}
+```
+  </Tab>
+</Tabs>
+
+Every file also needs the pragma on its first line:
+
+```tsx
+/** @jsxImportSource @ratatuix/solid */
+```
+
+## Exports
+
+| Export | Kind | Signature |
+| --- | --- | --- |
+| `render` | function | `(node: () => JSX.Element, options?: RenderOptions) => Root` |
+| `createRoot` | function | `(renderer: NativeRenderer, node: () => JSX.Element) => Root` |
+| `createRenderer` | function | `(onEvent?: (event: EventPayload) => void) => RatatuixRenderer` |
+| `shutdown` | function | `() => void` |
+| `resetRender` | function | `() => void` |
+| `useRenderer` | primitive | `() => NativeRenderer` |
+| `useTerminalDimensions` | primitive | `() => Accessor<TerminalSize>` |
+| `onResize` | primitive | `(handler: (size: TerminalSize) => void) => void` |
+| `useKeyboard` | primitive | `(handler, options?) => void` |
+| `usePaste` | primitive | `(handler) => void` |
+
+`testRender`, `createTestRoot` (an alias of `testRender`), `SolidTestRenderer`, and `TestLocator` cover testing — see [Solid test harness](/testing/solid).
+
+:::note[The universal primitives are compiler output]
+The package also exports `createComponent`, `createElement`, `createTextNode`, `effect`, `insert`, `insertNode`, `memo`, `mergeProps`, `setProp`, `spread`, and `use`. These are targets for Solid's compiler, not a human-facing API. You should never call them directly.
+:::
+
+Unlike the React adapter, Solid does **not** re-export the native renderer classes.
+
+## Rendering
+
+```ts
+interface Root {
+  readonly renderer: NativeRenderer
+  readonly solid: SolidRoot
+  flush(): void
+  dispose(): void
+}
+```
+
+:::warning[`render` takes a thunk]
+```tsx
+render(() => <App />, { title: "app" })  // correct
+```
+Passing `<App />` directly evaluates the component outside a reactive root.
+:::
+
+Solid auto-creates a root container styled `{ width: "100%", height: "100%", flexDirection: "column" }`, so you do not need your own full-viewport wrapper.
+
+The hot-reload slot key is `__ratatuixSolidRenderHost`.
+
+## Global input primitives
+
+`useKeyboard` and `usePaste` register on the **root container**, not on a component element, so they are genuinely global and need nothing focused.
+
+```tsx
+/** @jsxImportSource @ratatuix/solid */
+import { createSignal } from "solid-js"
+import { render, shutdown, useKeyboard } from "@ratatuix/solid"
+
+function Counter() {
+  const [count, setCount] = createSignal(0)
+
+  useKeyboard((event) => {
+    if (event.key === "q") {
+      shutdown()
+      process.exit(0)
+    }
+    if (event.key === "enter") setCount((current) => current + 1)
+  })
+
+  return (
+    <div
+      style={{
+        flexDirection: "column",
+        alignItems: "center",
+        gap: 1,
+        padding: 1,
+        borderStyle: "rounded",
+        borderColor: "magenta",
+        title: " ratatuix + Solid ",
+      }}
+    >
+      <text
+        tabIndex={0}
+        style={{ bold: true, color: "lightMagenta" }}
+        onClick={() => setCount((current) => current + 1)}
+      >
+        Count: {count()}
+      </text>
+      <text style={{ color: "darkGray" }}>Fine-grained Solid signals, native terminal cells</text>
+    </div>
+  )
+}
+
+render(() => <Counter />, { title: "ratatuix + Solid" })
+```
+
+`useKeyboard` defaults to `keyDown`; pass `{ event: "keyUp" }` to switch. All primitives auto-clean via `onCleanup` and throw outside a root:
+
+```text
+Ratatuix Solid hook used outside render()
+```
+
+## How updates reach Rust
+
+Solid coalesces mutations into a **microtask** commit, rather than React's `resetAfterCommit`. An explicit root `flush()` is exposed for tests, where you need the paint to have happened before you assert.
+
+Node destruction is deferred one microtask after removal. Solid can remove and synchronously reinsert the same node while reconciling a keyed collection, and the deferred check is what distinguishes a move from a real deletion.
+
+## Licensing
+
+The package vendors Solid's small universal reconciler under its original MIT license, so it can pin the terminal client runtime explicitly. The shipped `THIRD_PARTY_NOTICES.md` carries the attribution.
+
+## See also
+
+[Solid quickstart](/getting-started/solid) · [Solid test harness](/testing/solid) · [Hooks and primitives](/reference/hooks) · [Architecture](/core-concepts/architecture)

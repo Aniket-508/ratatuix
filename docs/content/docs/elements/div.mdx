@@ -1,0 +1,131 @@
+---
+title: div
+description: The box element. Lays out children with flexbox, draws a background, border, and title, and hosts scrolling.
+---
+
+## Availability
+
+| Field | Availability |
+| --- | --- |
+| Package | `@ratatuix/native` |
+| Element | `div` |
+| React | `<div>` (automatic) |
+| Solid | `<div>` (automatic) |
+| Rust element type | `"div"` |
+
+`div` is the layout container. It draws a background, a border, and a title, and becomes a scroll host when its overflow allows it. Use [`text`](/elements/text) for anything that renders characters.
+
+## Basic usage
+
+```tsx
+import { render } from "@ratatuix/react"
+
+function Panel() {
+  return (
+    <div
+      style={{
+        width: "100%",
+        height: "100%",
+        alignItems: "center",
+        justifyContent: "center",
+      }}
+    >
+      <div
+        style={{
+          width: 34,
+          flexDirection: "column",
+          gap: 1,
+          padding: 1,
+          borderStyle: "rounded",
+          borderColor: "cyan",
+          title: " panel ",
+          backgroundColor: "ansi(235)",
+        }}
+      >
+        <text style={{ bold: true }}>A bordered, titled box</text>
+        <text style={{ color: "darkGray" }}>Centred in the viewport</text>
+      </div>
+    </div>
+  )
+}
+
+render(<Panel />, { title: "div" })
+```
+
+## Props
+
+<TypeTable
+  type={{
+    style: {
+      type: "StyleDesc",
+      description:
+        "The style object. Layout, spacing, border, background, and overflow all apply. See /reference/style-props.",
+    },
+    tabIndex: {
+      type: "number",
+      description:
+        "Joins focus traversal. Positive values sort first, 0 uses document order, -1 is focusable but skipped by Tab.",
+    },
+    autoFocus: {
+      type: "boolean",
+      default: "false",
+      description: "Focus this element on mount if nothing is focused yet.",
+    },
+    testId: {
+      type: "string",
+      description: "A stable handle for getByTestId() in the test harnesses.",
+    },
+    children: {
+      type: "ReactNode",
+      description: "Child elements. Raw strings become text nodes automatically.",
+    },
+  }}
+/>
+
+Every one of the twelve event handlers is also accepted — `onClick`, `onMouseDown`, `onMouseUp`, `onMouseEnter`, `onMouseLeave`, `onMouseMove`, `onKeyDown`, `onKeyUp`, `onFocus`, `onBlur`, `onScroll`, `onPaste`. See [Events](/core-concepts/events).
+
+## Layout defaults
+
+`display` defaults to `"flex"` and `flexDirection` defaults to `"row"`. A `div` with no style is a row that shrink-wraps its children.
+
+## Border styles
+
+```tsx
+{ borderStyle: "none" }            // no border, the default
+{ borderStyle: "plain" }           // single line
+{ borderStyle: "rounded" }         // single line, rounded corners
+{ borderStyle: "double" }          // double line
+{ borderStyle: "thick" }           // heavy line
+{ borderStyle: "quadrantInside" }  // half-block, drawn inside the edge
+{ borderStyle: "quadrantOutside" } // half-block, drawn outside the edge
+```
+
+:::warning[A border costs layout space]
+A border consumes exactly one cell on each of the four sides. A 10x5 bordered box has an 8x3 content area starting at (1, 1). Setting only `title` also draws a plain border and costs the same four cells.
+:::
+
+## Backgrounds do not inherit
+
+`backgroundColor` is read per element, so a child never repaints its parent's background by accident. `color`, by contrast, inherits — see [Styling](/core-concepts/styling).
+
+## Clipping and scrolling
+
+A `div` clips its children when either overflow axis is not `visible`. Only `overflow: "scroll"` makes it a wheel target.
+
+```tsx
+<div style={{ height: 6, overflowY: "scroll", borderStyle: "plain" }}>
+  {rows.map((row) => (
+    <text key={row.id}>{row.label}</text>
+  ))}
+</div>
+```
+
+The container needs a bounded height, or it grows to fit its children and has nothing to scroll. See [Focus and scrolling](/core-concepts/focus).
+
+## Hit testing
+
+`pointerEvents: "none"` passes clicks through to whatever is painted beneath, and also disables occlusion — the element stops blocking hit tests entirely.
+
+## See also
+
+[The text element](/elements/text) · [Layout](/core-concepts/layout) · [Style props](/reference/style-props) · [Events](/core-concepts/events)

@@ -39,4 +39,4 @@ The package exports:
 
 Testing helpers are also available from `@ratatuix/react/testing`.
 
-See the [main README](https://github.com/tarkaworks/ratatuix#readme), [architecture guide](https://github.com/tarkaworks/ratatuix/blob/main/docs/architecture.md), and [testing guide](https://github.com/tarkaworks/ratatuix/blob/main/docs/testing.md).
+See the [main README](https://github.com/tarkaworks/ratatuix#readme), [architecture guide](https://github.com/tarkaworks/ratatuix/blob/main/docs/content/docs/core-concepts/architecture.mdx), and [testing guide](https://github.com/tarkaworks/ratatuix/blob/main/docs/content/docs/testing/index.mdx).

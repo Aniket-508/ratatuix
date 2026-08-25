@@ -1,0 +1,77 @@
+---
+title: Getting started
+description: Install a framework adapter, understand the two-package shape, and pick React or Solid.
+---
+
+Install one framework adapter. It pulls `@ratatuix/native` — and the prebuilt binary for your platform — transitively.
+
+<Tabs param="framework">
+  <Tab title="React">
+```bash
+bun add @ratatuix/react react
+```
+  </Tab>
+  <Tab title="Solid">
+```bash
+bun add @ratatuix/solid solid-js
+```
+  </Tab>
+</Tabs>
+
+<CardGroup cols={2}>
+  <Card title="React quickstart" href="/getting-started/react" icon="atom">
+    A live counter with keyboard and mouse input, in about twenty lines.
+  </Card>
+  <Card title="Solid quickstart" href="/getting-started/solid" icon="zap">
+    The same app with fine-grained signals — plus the required Babel transform.
+  </Card>
+</CardGroup>
+
+## The package shape
+
+<FileTree>
+
+- @ratatuix/react — or @ratatuix/solid
+  - @ratatuix/native
+    - ratatuix-native.*.node
+
+</FileTree>
+
+- **The adapter** (`@ratatuix/react` or `@ratatuix/solid`) owns the component lifecycle, JSX types, hooks, and event closures.
+- **`@ratatuix/native`** owns the retained element tree, layout, painting, and terminal input. You rarely import it directly.
+
+Both adapters drive the same native renderer, so everything in [Core concepts](/core-concepts) applies identically to either.
+
+## Rendering needs a real TTY
+
+:::warning[init() throws without a TTY]
+Production rendering requires a real terminal on both stdin and stdout. When either is not a TTY, the native renderer throws:
+
+```text
+ratatuix needs a TTY for production rendering; use TestRatatuixRenderer in tests
+```
+
+That is why you cannot pipe a ratatuix app's output into another process and expect a picture. For CI, tests, and snapshots use the headless renderer instead — see [Testing](/testing).
+:::
+
+## Choosing an adapter
+
+| You want | Pick |
+| --- | --- |
+| No build step at all | [React](/adapters/react) |
+| A global keyboard or paste hook | [Solid](/adapters/solid) |
+| Fine-grained updates with no re-render | [Solid](/adapters/solid) |
+| The largest existing component ecosystem | [React](/adapters/react) |
+
+[Adapters](/adapters) has the full capability comparison, including where the two genuinely differ.
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Runtime support" href="/getting-started/runtime-support" icon="server">
+    Supported runtimes, platform binaries, and terminal lifecycle.
+  </Card>
+  <Card title="Core concepts" href="/core-concepts" icon="book-open">
+    Layout in cells, the redraw model, and the input pipeline.
+  </Card>
+</CardGroup>

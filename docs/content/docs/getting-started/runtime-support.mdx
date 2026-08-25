@@ -1,0 +1,89 @@
+---
+title: Runtime support
+description: Supported runtimes, the six prebuilt native targets, terminal lifecycle, and the threads the renderer runs.
+---
+
+## Runtimes
+
+| Runtime | Support |
+| --- | --- |
+| Bun | Primary development runtime |
+| Node | `>=18`, per package engines |
+
+Both load the same napi-rs addon. The Solid adapter additionally needs its Babel transform, which is delivered as a Bun preload, a Bun build plugin, or a Vite plugin — see [Solid adapter](/adapters/solid).
+
+## Prebuilt native targets
+
+Six platform binaries are published:
+
+| Platform | Target |
+| --- | --- |
+| macOS Apple silicon | `aarch64-apple-darwin` |
+| macOS Intel | `x86_64-apple-darwin` |
+| Linux x64 | `x86_64-unknown-linux-gnu` |
+| Linux arm64 | `aarch64-unknown-linux-gnu` |
+| Windows x64 | `x86_64-pc-windows-msvc` |
+| Windows arm64 | `aarch64-pc-windows-msvc` |
+
+The adapter depends on `@ratatuix/native`, which resolves the matching platform package at install time.
+
+## A real TTY is required
+
+Production rendering needs a TTY on **both** stdin and stdout. Otherwise `init()` throws:
+
+```text
+ratatuix needs a TTY for production rendering; use TestRatatuixRenderer in tests
+```
+
+Use the headless renderer for CI, tests, and snapshots. See [Testing](/testing).
+
+## Terminal lifecycle
+
+On init the renderer:
+
+<Steps>
+  <Step title="Enters raw mode">So keystrokes arrive unbuffered and unechoed.</Step>
+  <Step title="Enters the alternate screen">So the user's scrollback is untouched.</Step>
+  <Step title="Sets the window title">From `TerminalOptions.title`, default `ratatuix`.</Step>
+  <Step title="Enables mouse capture and bracketed paste">Both default to on and can be disabled.</Step>
+</Steps>
+
+```ts
+interface TerminalOptions {
+  title?: string
+  mouseCapture?: boolean
+  bracketedPaste?: boolean
+}
+```
+
+Teardown reverses every one of those steps.
+
+:::tip[The shell is restored even on a panic]
+Teardown also runs from Rust's `Drop`, and process exit, `SIGINT`, and `SIGTERM` all route through restoration. A crash cannot leave the user in raw mode on the alternate screen.
+:::
+
+## Threads
+
+| Thread | Responsibility |
+| --- | --- |
+| Node/Bun | Framework reactivity, mutation batching, event closures |
+| `ratatuix-terminal` | Terminal lifecycle and drawing |
+| `ratatuix-input` | Polls crossterm every 50 ms and forwards input |
+
+Init waits up to five seconds for the terminal thread to report readiness. The input thread polls with a bounded timeout so shutdown can join it and restore raw mode reliably.
+
+There is no frame loop. Drawing is driven entirely by tree changes — see [the redraw model](/core-concepts/redraw).
+
+## Colors and terminal capability
+
+Truecolor requires a 24-bit-capable terminal; palette and indexed colors work essentially everywhere. [Colors](/core-concepts/colors) covers the formats and how a palette name defers to the user's theme.
+
+## Native code cannot be hot-reloaded
+
+:::warning
+Node's `process.dlopen()` has no matching unload operation. Requiring a freshly built `.node` file in the same process does not replace live native state. After a Rust change, rebuild and restart the process. Adapter-only edits can remount against the same terminal under `bun --hot`.
+:::
+
+## See also
+
+[Getting started](/getting-started) · [Render API](/reference/render-api) · [Testing](/testing) · [Contributing](/contributing)

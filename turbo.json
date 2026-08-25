@@ -19,6 +19,9 @@
       "dependsOn": ["^build"]
     },
     "doctor": {},
+    "validate": {
+      "dependsOn": ["build"]
+    },
     "//#check:docs": {
       "inputs": ["scripts/check-docs.mjs", "**/*.md"]
     },

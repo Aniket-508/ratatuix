@@ -23,7 +23,7 @@
     "build:react": "turbo run build --filter=@ratatuix/react",
     "build:solid": "turbo run build --filter=@ratatuix/solid",
     "build:docs": "turbo run build --filter=docs",
-    "check": "turbo run lint typecheck test build check:docs",
+    "check": "turbo run lint typecheck test build check:docs doctor validate",
     "check:docs": "node scripts/check-docs.mjs",
     "dev": "turbo run dev",
     "dev:docs": "turbo run dev --filter=docs",

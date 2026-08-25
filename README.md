@@ -281,7 +281,7 @@ Each real draw defines the complete ratatui frame. Ratatui then compares it with
 1. no frame when application state did not change;
 2. no terminal write for cells that stayed equal inside a changed frame.
 
-See [`docs/architecture.md`](docs/architecture.md) for the full protocol and threading model.
+See [the architecture guide](docs/content/docs/core-concepts/architecture.mdx) for the full protocol and threading model.
 
 ## Testing
 
@@ -309,7 +309,7 @@ test("renders terminal cells", () => {
 
 The harness can inspect terminal lines, retained JSON, painted text, bounds, draw counts, focus, and scroll offsets. It can simulate native clicks and keys without a PTY.
 
-See [`docs/testing.md`](docs/testing.md).
+See [the testing guide](docs/content/docs/testing/index.mdx).
 
 ## Packages
 
@@ -341,7 +341,7 @@ replays unchanged work from cache. A warm `bun run check` reports
 
 Native `.node` modules cannot be unloaded from a live Node/Bun process. Rebuild native code, then restart the application or test process. Adapter-only edits can remount against the same native terminal host.
 
-See [`docs/development.md`](docs/development.md) for build, CI, and release details.
+See [the contributing guide](docs/content/docs/contributing/index.mdx) for build, CI, and release details.
 
 ## Release process
 

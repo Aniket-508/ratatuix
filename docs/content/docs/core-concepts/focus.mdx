@@ -1,0 +1,120 @@
+---
+title: Focus and scrolling
+description: What makes an element focusable, how Tab order resolves, and which boxes become wheel targets.
+---
+
+Focus is a single retained numeric element ID. Scrolling is a retained per-element cell offset. Both live in Rust, so neither depends on framework state.
+
+## What makes an element focusable
+
+An element is focusable when **either** condition holds:
+
+1. `tabIndex` is set, **or**
+2. it has a `keyDown`, `keyUp`, `focus`, or `blur` listener.
+
+:::note[A listener alone is enough]
+The second rule surprises people. Attaching `onKeyDown` makes an element focusable even without `tabIndex`, because a keyboard handler on an unfocusable element could never fire. If you want a key handler on something that should *not* enter the Tab order, give it `tabIndex={-1}`.
+:::
+
+## Tab order
+
+<Steps>
+  <Step title="Positive tabIndex first">Sorted ascending, so `tabIndex={1}` precedes `tabIndex={2}`.</Step>
+  <Step title="Then document order">For `tabIndex={0}` and listener-only nodes.</Step>
+  <Step title="Never tabIndex -1">Focusable by click or programmatically, but skipped by Tab.</Step>
+</Steps>
+
+A click focuses the **nearest focusable ancestor** of the element it hit, so clicking a label inside a button focuses the button.
+
+`autoFocus` targets the first mounted focusable element in document order. It applies at draw time, and only if nothing is focused yet — so it will not steal focus from a later interaction.
+
+## Focus and blur ordering
+
+`blur` fires on the outgoing element **before** `focus` fires on the incoming one. Neither event bubbles.
+
+:::warning[Tab is invisible to your handlers]
+Tab and Shift+Tab are consumed by traversal and never surface as `keyDown`. See [Events](/core-concepts/events).
+:::
+
+## A focusable row
+
+```tsx
+import { useState } from "react"
+import { render } from "@ratatuix/react"
+
+function Controls() {
+  const [count, setCount] = useState(0)
+
+  return (
+    <div style={{ flexDirection: "column", gap: 1, padding: 1 }}>
+      <text>Count: {count}</text>
+      <div style={{ flexDirection: "row", gap: 2 }}>
+        <text
+          tabIndex={0}
+          style={{ borderStyle: "plain", width: 12, textAlign: "center" }}
+          onClick={() => setCount((n) => n - 1)}
+          onKeyDown={(event) => {
+            if (event.key === "enter") setCount((n) => n - 1)
+          }}
+        >
+          decrement
+        </text>
+        <text
+          tabIndex={0}
+          style={{ borderStyle: "plain", width: 12, textAlign: "center" }}
+          onClick={() => setCount((n) => n + 1)}
+          onKeyDown={(event) => {
+            if (event.key === "enter") setCount((n) => n + 1)
+          }}
+        >
+          increment
+        </text>
+      </div>
+    </div>
+  )
+}
+
+render(<Controls />, { title: "focus" })
+```
+
+Tab moves between the two controls; Enter activates the focused one.
+
+## Scroll containers
+
+A box becomes a wheel target only when its resolved `overflowX` or `overflowY` is exactly `scroll`.
+
+| Value | Clips children | Wheel target |
+| --- | --- | --- |
+| `visible` | no | no |
+| `hidden` | yes | no |
+| `clip` | yes | no |
+| `scroll` | yes | **yes** |
+
+The wheel walks up from the hit element to the nearest such ancestor. Offsets clamp to the laid-out content extent, so the viewport cannot scroll permanently into blank space. `onScroll` fires only when the offset actually changed, and does not bubble past the first ancestor listener.
+
+```tsx
+<div style={{ height: 6, overflowY: "scroll", borderStyle: "plain" }}>
+  {rows.map((row) => (
+    <text key={row.id}>{row.label}</text>
+  ))}
+</div>
+```
+
+The container needs a bounded height. Without one it grows to fit its children and has nothing to scroll.
+
+## Driving focus and scroll in tests
+
+The test renderers expose the retained state directly:
+
+| Method | Purpose |
+| --- | --- |
+| `focusElement(id)` | Focus an element by ID |
+| `getFocusedElement()` | The focused ID, or `null` |
+| `scrollTo(id, x, y)` | Set a scroll offset |
+| `getScrollOffset(id)` | Read the current offset |
+
+`TestLocator.press(key)` focuses the located element before sending the key, which is usually what you want instead of managing focus by hand. See [Testing](/testing).
+
+## See also
+
+[Events](/core-concepts/events) · [Layout](/core-concepts/layout) · [Testing](/testing)

@@ -1,0 +1,115 @@
+---
+title: The redraw model
+description: A monotonic revision counter gates every paint, so an unchanged tree costs zero draws and there is no frame loop or idle timer.
+---
+
+This is the one place ratatuix deliberately departs from [gpuix](https://github.com/remorses/gpuix). Everything else in the architecture carries over; this does not.
+
+:::note[Redraw is event-driven, not per-frame]
+gpuix repaints on every GPU frame, because that is how GPUI works. A terminal must not be driven that way — repainting an idle screen at 60 Hz burns CPU and floods the TTY with escape sequences. ratatuix paints only when a mutation actually changed the tree. There is no frame loop and no idle timer. `requiresTick()` returns `false` and `tick()` is a no-op kept purely for gpuix API compatibility.
+:::
+
+## The revision counter
+
+`RetainedTree` carries a monotonic `revision: u64` starting at `1`. Advancing it uses `wrapping_add(1).max(1)`, so it can never land on `0` even after a wrap.
+
+Both renderers draw only when the revision differs from the last drawn one:
+
+- **Production** — `draw_frame` returns early when `!force && last_revision == revision`.
+- **Headless** — `flush_internal` returns `false` without drawing under the same condition.
+
+That second behaviour is what makes the contract testable: `flush()` *reports whether a repaint happened*, so "an idle tree must not redraw" becomes a direct assertion rather than a hope.
+
+## Which mutations bump the revision
+
+| Mutation | Bumps the revision |
+| --- | --- |
+| `createElement` | always |
+| `destroyElement` | only if something was actually destroyed |
+| `appendChild` / `removeChild` / `insertBefore` | always — structural |
+| `setStyle` | **only when the new style differs** |
+| `setText` | **only when the content differs** |
+| `setRoot` | only when the root ID changes |
+| `setCustomProp` | only when the value is added, changed, or removed |
+| `setScroll` | only when the offset actually moves |
+| `setEventListener` | **never** |
+
+### Why `setEventListener` never bumps it
+
+Rust records only *whether* a handler exists for an event type. The closure itself lives in JavaScript and never crosses the FFI boundary. A listener flag cannot change a single painted cell, so advancing the revision for it would repaint the terminal for nothing.
+
+### Why the equality checks matter
+
+React's `commitUpdate` re-sends the **entire** style object on every commit — it does not diff style in JavaScript. Without an equality check in Rust, every commit anywhere in the tree would repaint the terminal.
+
+The `PartialEq` comparison on the retained `StyleDesc` is the thing that stops that. The same applies to `setText`: re-sending identical content is free.
+
+```rust
+// Pinned by tests in packages/native/src/retained_tree.rs
+resending_an_identical_style_does_not_bump_the_revision
+resending_identical_text_does_not_bump_the_revision
+event_listener_flags_never_bump_the_revision
+structural_mutations_do_bump_the_revision
+```
+
+## Forced redraws
+
+Exactly two cases bypass the revision check:
+
+1. **The first frame**, so the initial tree always reaches the screen.
+2. **Terminal resize**, which zeroes `last_revision` to guarantee a repaint at the new size.
+
+## Commit coalescing
+
+Mutations do not cross the FFI boundary one at a time. `wrapWithBatching` queues every operation and crosses once per host commit via `applyBatch`.
+
+```mermaid
+flowchart TD
+  A[framework update] --> B[queue mutation tuples in JS]
+  B --> C[one applyBatch call per commit]
+  C --> D{revision moved?}
+  D -- no --> E[no draw requested]
+  D -- yes --> F[request one draw]
+  F --> G[ratatui compares buffers]
+  G --> H[write only changed cells]
+```
+
+- React's single crossing is `resetAfterCommit`.
+- Solid coalesces via a microtask (`scheduleCommit`).
+- `applyBatch` compares the revision before and after applying the batch and requests a draw only if it moved.
+- The queue survives a throw, so JavaScript and Rust cannot silently diverge into different trees.
+
+## Two layers of diffing
+
+The revision check decides *whether to draw at all*. ratatui's `Terminal::draw` then compares the new buffer against the previous one and emits only the cells that changed.
+
+| Situation | Cost |
+| --- | --- |
+| Nothing changed | zero draws, zero terminal writes |
+| One character changed | one draw, one cell written |
+| Resize | one forced draw, full repaint at the new size |
+
+A draw always defines the complete logical frame, because ratatui needs that for correct previous-buffer diffing. It does not repaint the complete physical screen.
+
+## Asserting the contract
+
+The headless renderer makes the invariant a test:
+
+```ts
+import { createTestRoot } from "@ratatuix/react/testing"
+
+const app = createTestRoot({ width: 20, height: 3 })
+app.render(<text>steady</text>)
+
+const before = app.renderer.getDrawCount()
+
+// An unchanged tree must not draw.
+expect(app.renderer.flush()).toBe(false)
+expect(app.renderer.getDrawCount()).toBe(before)
+```
+
+Re-applying an identical style yields `false` too. See [Testing](/testing) for the full harness.
+
+## See also
+
+[Architecture](/core-concepts/architecture) · [Native runtime](/reference/native-runtime) · [Testing](/testing)

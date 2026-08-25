@@ -1,0 +1,43 @@
+---
+title: Core concepts
+description: How ratatuix turns a reactive component tree into terminal cells, and the rules that govern layout, styling, text, and input.
+---
+
+These pages explain the model underneath both adapters. Read them in order the first time; each one assumes the previous.
+
+<CardGroup cols={2}>
+  <Card title="Architecture" href="/core-concepts/architecture" icon="layers">
+    The package boundary, the mutation protocol, threads, and the event pipeline.
+  </Card>
+  <Card title="The redraw model" href="/core-concepts/redraw" icon="activity">
+    Why an unchanged tree costs zero draws, and exactly which mutations repaint.
+  </Card>
+  <Card title="Layout" href="/core-concepts/layout" icon="layout">
+    Taffy flexbox computed in terminal cells.
+  </Card>
+  <Card title="Styling" href="/core-concepts/styling" icon="palette">
+    The style object, inheritance, and the properties that are deliberately dropped.
+  </Card>
+  <Card title="Colors" href="/core-concepts/colors" icon="droplet">
+    Palette names, indexed colors, truecolor, and the precedence rule that surprises people.
+  </Card>
+  <Card title="Text" href="/core-concepts/text" icon="type">
+    Grapheme-correct wrapping, wide glyphs, alignment, and truncation.
+  </Card>
+  <Card title="Events" href="/core-concepts/events" icon="mouse-pointer">
+    The twelve handlers, and how bubbling is produced in Rust.
+  </Card>
+  <Card title="Focus and scrolling" href="/core-concepts/focus" icon="target">
+    What makes an element focusable, Tab order, and wheel targets.
+  </Card>
+</CardGroup>
+
+## Reading order
+
+<Steps>
+  <Step title="Architecture">Where each responsibility lives, and what crosses the FFI boundary.</Step>
+  <Step title="Redraw">The invariant that makes a terminal renderer viable.</Step>
+  <Step title="Layout and styling">Cells instead of pixels, and which CSS-shaped ideas survive.</Step>
+  <Step title="Text">The part most likely to surprise you, because terminals measure in cells.</Step>
+  <Step title="Events and focus">Real terminal input, including the parts that differ from a browser.</Step>
+</Steps>

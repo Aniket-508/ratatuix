@@ -1,0 +1,118 @@
+---
+title: text
+description: The only element whose content is measured and painted as text, with grapheme-correct wrapping in terminal cells.
+---
+
+## Availability
+
+| Field | Availability |
+| --- | --- |
+| Package | `@ratatuix/native` |
+| Element | `text` |
+| React | `<text>` (automatic) |
+| Solid | `<text>` (automatic) |
+| Rust element type | `"text"` |
+
+`text` is the only element whose content is measured and painted as text. Rust special-cases exactly this element type; every other type lays out as a box.
+
+## Basic usage
+
+```tsx
+import { render } from "@ratatuix/react"
+
+function Label() {
+  return (
+    <div style={{ padding: 1, borderStyle: "plain", width: 30 }}>
+      <text style={{ bold: true, color: "lightCyan", textAlign: "center" }}>
+        Centred and bold
+      </text>
+    </div>
+  )
+}
+
+render(<Label />, { title: "text" })
+```
+
+## Raw strings become text nodes
+
+Adapters never inline text into a parent element. A raw JSX string is turned into a real retained `text` node, which is why interpolation produces siblings:
+
+```tsx
+<text>Count: {count}</text>
+```
+
+That yields a `"Count: "` node and a `count` node. The trailing space in `"Count: "` is preserved for exactly this reason — trimming would render `Count:5`.
+
+## Props
+
+<TypeTable
+  type={{
+    style: {
+      type: "StyleDesc",
+      description:
+        "The style object. textAlign, whiteSpace, lineClamp, and the text attributes are the relevant ones.",
+    },
+    tabIndex: {
+      type: "number",
+      description: "Joins focus traversal, exactly as on a div.",
+    },
+    autoFocus: {
+      type: "boolean",
+      default: "false",
+      description: "Focus this element on mount if nothing is focused yet.",
+    },
+    testId: {
+      type: "string",
+      description: "A stable handle for getByTestId() and getByText() in the harnesses.",
+    },
+    children: {
+      type: "ReactNode",
+      description: "String or interpolated content. Each becomes a retained text node.",
+    },
+  }}
+/>
+
+All twelve event handlers are accepted, the same as on [`div`](/elements/div).
+
+## Relevant style props
+
+| Property | Inherits | Notes |
+| --- | --- | --- |
+| `color` | yes | Foreground |
+| `bold`, `dim`, `italic`, `underline` | yes | Terminal modifiers |
+| `reverse`, `strikethrough`, `blink` | yes | Support varies by emulator |
+| `underlineColor` | yes | |
+| `textAlign` | yes | Applied per wrapped line |
+| `whiteSpace` | yes | `normal`, `nowrap`, `pre` |
+| `lineClamp` | no | Paint-time truncation only |
+
+:::warning[`lineClamp` does not shrink the box]
+It truncates and ellipsizes at paint time, after layout has already measured the full wrapped height. Constrain `height` as well if you want the layout to shrink.
+:::
+
+## A text element can be a button
+
+Because focus and click handling are not tied to element type, a `text` node with `tabIndex` is a perfectly good control — this is what the counter example uses:
+
+```tsx
+<text
+  tabIndex={0}
+  style={{ width: 12, textAlign: "center", borderStyle: "plain" }}
+  onClick={() => setCount((current) => current + 1)}
+  onKeyDown={(event) => {
+    if (event.key === "enter") setCount((current) => current + 1)
+  }}
+>
+  + increment
+</text>
+```
+
+Note that `borderStyle` works here too — a `text` element still gets a box, it just also paints characters inside it.
+
+## Wrapping, width, and Unicode
+
+Wrapping is grapheme-correct and measured in display width, so CJK and emoji occupy two cells. Word wrap, hard-breaking, `\n` handling, and truncation are covered in full in [Text](/core-concepts/text) — that page is the reference for behaviour.
+
+## See also
+
+[Text](/core-concepts/text) · [The div element](/elements/div) · [Style props](/reference/style-props)

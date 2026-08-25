@@ -1,0 +1,120 @@
+---
+title: React quickstart
+description: Install the React adapter, configure JSX, and put an interactive counter on screen.
+---
+
+<Steps>
+  <Step title="Install">
+
+```bash
+bun add @ratatuix/react react
+```
+
+  </Step>
+  <Step title="Configure JSX">
+
+Point TypeScript at the adapter's JSX runtime:
+
+```json title="tsconfig.json"
+{
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "jsxImportSource": "@ratatuix/react"
+  }
+}
+```
+
+There is no other build step. The React adapter needs no Babel plugin and no bundler.
+
+  </Step>
+  <Step title="Write the app">
+
+```tsx title="app.tsx"
+import { useState } from "react"
+import { render, shutdown } from "@ratatuix/react"
+
+function App() {
+  const [count, setCount] = useState(0)
+
+  return (
+    <div
+      tabIndex={0}
+      autoFocus
+      onKeyDown={(event) => {
+        if (event.key === "q") {
+          shutdown()
+          process.exit(0)
+        }
+      }}
+      style={{
+        width: "100%",
+        height: "100%",
+        alignItems: "center",
+        justifyContent: "center",
+      }}
+    >
+      <text
+        tabIndex={0}
+        style={{ borderStyle: "rounded", padding: 1 }}
+        onClick={() => setCount((current) => current + 1)}
+        onKeyDown={(event) => {
+          if (event.key === "enter") setCount((current) => current + 1)
+        }}
+      >
+        Count: {count}
+      </text>
+    </div>
+  )
+}
+
+render(<App />, { title: "counter" })
+```
+
+  </Step>
+  <Step title="Run it">
+
+```bash
+bun app.tsx
+```
+
+Click the counter, or press Tab then Enter. Press `q` to quit.
+
+  </Step>
+</Steps>
+
+## Hot reload
+
+```bash
+bun --hot app.tsx
+```
+
+`render` stores the renderer on a `globalThis` slot, so a save remounts React onto the **same** terminal rather than opening a second one.
+
+:::warning[Native code is not hot-reloadable]
+Node and Bun cannot unload a `.node` addon from a live process. Adapter and component edits remount fine; a Rust change needs a rebuild and a full restart.
+:::
+
+## Global keys need a focused element
+
+React has no global keyboard hook. The pattern above is the idiomatic workaround: put `tabIndex={0}` and `autoFocus` on the root, and handle `onKeyDown` there. Because keyboard events bubble from the focused element to the root, that root handler sees every key that no descendant consumed.
+
+An element is focusable when `tabIndex` is set **or** it has a `keyDown`, `keyUp`, `focus`, or `blur` listener — so the root above would in fact be focusable from its handler alone. The explicit `tabIndex={0}` documents the intent.
+
+:::tip[Solid differs here]
+The Solid adapter has a genuine global `useKeyboard()` that needs no focused element. See [Adapters](/adapters).
+:::
+
+## What `render` returns
+
+```ts
+interface Root {
+  render(node: ReactNode): void
+  unmount(): void
+}
+```
+
+`render(node, options?)` creates and initialises the native renderer on first call, installs process cleanup, and returns that `Root`. `shutdown()` unmounts, restores the terminal, and removes the process hooks.
+
+## See also
+
+[React adapter](/adapters/react) · [Events](/core-concepts/events) · [Layout](/core-concepts/layout) · [React test harness](/testing/react)

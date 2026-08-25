@@ -1,0 +1,126 @@
+---
+title: Layout
+description: Taffy flexbox computed in terminal cells, with the sizing, spacing, position, and overflow properties ratatuix supports.
+---
+
+Layout is [Taffy](https://github.com/DioxusLabs/taffy) — the same flexbox engine GPUI uses internally — computed in **terminal cells**.
+
+:::tip[Cells, never pixels]
+Every bare number in a style object is a terminal cell: one column wide, one row tall. `width: 12` means twelve columns. There is no pixel unit and no device pixel ratio.
+:::
+
+## Display
+
+`display` defaults to `"flex"`. `"block"` and `"none"` also work.
+
+:::danger[Grid is not usable]
+`display: "grid"` is accepted and mapped to Taffy's grid algorithm, but the style schema has **no grid properties at all** — no `gridTemplateColumns`, `gridTemplateRows`, `gridColumn`, `gridRow`, or `gridAutoFlow`. Every child auto-places into an implicit single track. Treat grid as unsupported.
+:::
+
+## Flex
+
+| Property | Values | Default |
+| --- | --- | --- |
+| `flexDirection` | `row`, `column`, `rowReverse`, `columnReverse` | `row` |
+| `flexWrap` | `nowrap`, `wrap`, `wrapReverse` | `nowrap` |
+| `flexGrow` | number | `0` |
+| `flexShrink` | number | `1` |
+| `flexBasis` | cells, `"NN%"`, or `"auto"` | `auto` |
+
+Alignment splits into two groups with different accepted values:
+
+- `alignItems` and `alignSelf` accept `start`, `end`, `flexStart`, `flexEnd`, `center`, `baseline`, `stretch`.
+- `alignContent` and `justifyContent` accept `start`, `end`, `flexStart`, `flexEnd`, `center`, `stretch`, `spaceBetween`, `spaceAround`, `spaceEvenly` — **but not `baseline`**.
+
+An unrecognised alignment string is not an error. It falls back to the Taffy default.
+
+## Gaps
+
+`gap` sets both axes; `rowGap` is vertical and `columnGap` is horizontal, each falling back to `gap`.
+
+Gaps are **cells only** — percentages are not accepted — and are clamped to `>= 0`.
+
+## Sizing
+
+`width`, `height`, `minWidth`, `minHeight`, `maxWidth`, `maxHeight`. Each accepts a number (cells), a `"NN%"` string, or `"auto"` (the default). Negative cell values clamp to `0`.
+
+:::note[The root always owns the viewport]
+The root element's `width` and `height` are overridden to the terminal viewport. Setting them on the root is inert in production — it only matters in tests, where the harness fixes the backend size.
+:::
+
+## Padding and margin
+
+Both are measured in cells and default to `0`. Longhand overrides shorthand.
+
+- `padding`, `paddingTop`, `paddingRight`, `paddingBottom`, `paddingLeft` — clamped to `>= 0`. Percentages are not accepted.
+- `margin`, `marginTop`, `marginRight`, `marginBottom`, `marginLeft` — **not clamped. Negative margins are legal** and pull an element outward.
+
+That asymmetry is deliberate: a negative padding has no meaning, while a negative margin is a useful layout tool.
+
+## Position
+
+`position` is `"relative"` (default) or `"absolute"`. `top`, `right`, `bottom`, and `left` accept cells, `"NN%"`, or `"auto"`, and negatives are allowed.
+
+## Borders consume layout space
+
+**A border consumes exactly one cell on each of the four sides.** This is the single most common layout surprise.
+
+```tsx
+// A 10x5 box with a border has an 8x3 content area starting at (1, 1).
+<div style={{ width: 10, height: 5, borderStyle: "plain" }}>
+  <text>fits in 8 columns</text>
+</div>
+```
+
+Setting only `title` also draws a border, and costs the same four cells. See [Styling](/core-concepts/styling).
+
+## Overflow
+
+`overflow`, `overflowX`, and `overflowY` each accept `visible` (default), `hidden`, `scroll`, or `clip`. A per-axis value wins over the shorthand.
+
+- A box **clips its children** when either axis is not `visible`.
+- Only `scroll` makes a box a wheel target. `hidden` and `clip` clip without scrolling.
+
+See [Focus and scrolling](/core-concepts/focus).
+
+## A worked example
+
+```tsx
+import { render } from "@ratatuix/react"
+
+function Panel() {
+  return (
+    <div
+      style={{
+        width: "100%",
+        height: "100%",
+        alignItems: "center",
+        justifyContent: "center",
+      }}
+    >
+      <div
+        style={{
+          width: 40,
+          flexDirection: "column",
+          gap: 1,
+          padding: 1,
+          borderStyle: "rounded",
+          title: " layout ",
+        }}
+      >
+        <text>Fixed 40-cell column</text>
+        <div style={{ flexDirection: "row", gap: 2 }}>
+          <text style={{ flexGrow: 1 }}>left</text>
+          <text style={{ flexGrow: 1, textAlign: "right" }}>right</text>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+render(<Panel />, { title: "layout" })
+```
+
+## See also
+
+[Style props](/reference/style-props) · [Styling](/core-concepts/styling) · [Text](/core-concepts/text) · [Focus and scrolling](/core-concepts/focus)

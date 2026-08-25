@@ -1,0 +1,93 @@
+---
+title: Styling
+description: One camelCase style object per element, what inherits, and the GPU-only properties ratatuix deliberately drops instead of approximating.
+---
+
+Every element takes a single `style` object with camelCase keys. The full property list lives in [Style props](/reference/style-props); this page covers the rules that govern all of them.
+
+```tsx
+<div
+  style={{
+    width: 40,
+    padding: 1,
+    flexDirection: "column",
+    borderStyle: "rounded",
+    borderColor: "cyan",
+    title: " panel ",
+    backgroundColor: "ansi(235)",
+    color: "white",
+  }}
+>
+  <text style={{ bold: true, textAlign: "center" }}>Styled</text>
+</div>
+```
+
+## Unknown keys are ignored, never fatal
+
+The decoder is tolerant by design. A style object carrying `borderRadius` or `boxShadow` still applies all of its other properties — the unusable keys are dropped silently.
+
+That is what lets you port a style object out of a web codebase and have its usable half work immediately.
+
+## Properties that are deliberately absent
+
+These have no terminal equivalent and are dropped rather than approximated:
+
+`borderWidth` · `borderRadius` · `boxShadow` · `opacity` · `cursor` · `fontWeight` · `fontSize`
+
+:::note[Why not approximate them?]
+A rounded corner, a shadow, or a fractional opacity cannot be expressed in a character cell without lying about the result. ratatuix drops them so the output is never a guess. Border *appearance* is chosen with `borderStyle` instead, and weight with `bold`.
+:::
+
+## Dimension values
+
+Sizing properties decode in this order:
+
+<Steps>
+  <Step title="A JSON number">Terminal cells. `width: 12` is twelve columns.</Step>
+  <Step title="The string `auto`">Trimmed and case-insensitive.</Step>
+  <Step title="A percent string">`"50%"` becomes a relative dimension.</Step>
+  <Step title="A bare numeric string">`"12"` is treated as cells.</Step>
+  <Step title="Anything else">Silently becomes `auto`, so layout keeps running.</Step>
+</Steps>
+
+That last rule matters: a typo in a dimension will not crash the renderer, it will quietly lay out as `auto`.
+
+## Inheritance
+
+Inheritance is a real distinction in the painter, not a convenience.
+
+| Inherited | Not inherited |
+| --- | --- |
+| `color` | `backgroundColor` |
+| `bold`, `dim`, `italic`, `underline` | `lineClamp` |
+| `reverse`, `strikethrough`, `blink` | |
+| `underlineColor` | |
+| `textAlign` | |
+| `whiteSpace` | |
+
+`backgroundColor` is read per element, so a child does not silently repaint its parent's background. `color` and the text attributes flow down, so setting `color` once on a container styles all of its text.
+
+## Text attributes
+
+All boolean, all defaulting to off, all inherited:
+
+`bold` · `dim` · `italic` · `underline` · `reverse` · `strikethrough` · `blink`
+
+`strikethrough` maps to the terminal's `CROSSED_OUT` modifier and `blink` to `SLOW_BLINK`. Terminal support for the latter two varies by emulator.
+
+## Borders and titles
+
+`borderStyle` accepts `none` (the default), `plain`, `rounded`, `double`, `thick`, `quadrantInside`, and `quadrantOutside`. `borderColor` defaults to the inherited foreground. `title` draws a string into the top border line.
+
+:::warning[`title` alone implies a border]
+Setting `title` without a `borderStyle` still draws a plain box — and still consumes one cell on each of the four sides. If you wanted a heading without a frame, use a `text` element instead.
+:::
+
+## Visibility and hit testing
+
+- `visibility: "hidden"` keeps the element in layout but stops painting it.
+- `pointerEvents: "none"` passes clicks through to whatever is painted beneath, and also disables occlusion, so the element stops blocking hit tests entirely.
+
+## See also
+
+[Style props](/reference/style-props) · [Colors](/core-concepts/colors) · [Layout](/core-concepts/layout) · [Text](/core-concepts/text)
