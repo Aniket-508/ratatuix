@@ -1,6 +1,6 @@
 {
   "name": "@ratatuix/native",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Native napi-rs bridge from a retained React element tree to ratatui",
   "license": "Apache-2.0",
   "repository": {
@@ -10,7 +10,13 @@
   },
   "homepage": "https://github.com/tarkaworks/ratatuix#readme",
   "bugs": "https://github.com/tarkaworks/ratatuix/issues",
-  "keywords": ["react", "ratatui", "terminal", "tui", "napi-rs"],
+  "keywords": [
+    "react",
+    "ratatui",
+    "terminal",
+    "tui",
+    "napi-rs"
+  ],
   "engines": {
     "node": ">=18"
   },

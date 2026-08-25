@@ -1,0 +1,30 @@
+core:changelogs:
+  - content: "---\npackages:\n  group:ratatuix:\n    type: minor\n---\n\n## Initial release\n\n- Add the native napi-rs retained element tree, Taffy layout, ratatui painter, and dirty-driven terminal loop.\n- Add React and SolidJS mutation renderers, typed JSX elements, event registries, hooks, and hot-remount lifecycles.\n- Add crossterm mouse, keyboard, focus, resize, paste, and scrolling events.\n- Add headless TestBackend harnesses and interactive React and SolidJS counter examples.\n"
+    filename: initial-release.md
+    v: 0.0.0
+core:packages:
+  - id: npm:ratatuix
+    updated: false
+  - id: npm:docs
+    updated: false
+  - id: npm:@ratatuix/examples
+    updated: true
+  - changelogIds:
+      - initial-release.md
+    id: npm:@ratatuix/native
+    updated: true
+  - changelogIds:
+      - initial-release.md
+    id: npm:@ratatuix/solid
+    updated: true
+  - changelogIds:
+      - initial-release.md
+    id: npm:@ratatuix/react
+    updated: true
+npm:packages:
+  - id: npm:ratatuix
+  - id: npm:docs
+  - id: npm:@ratatuix/examples
+  - id: npm:@ratatuix/native
+  - id: npm:@ratatuix/solid
+  - id: npm:@ratatuix/react
